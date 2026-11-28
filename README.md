@@ -17,7 +17,7 @@
   <img src="docs/images/mac-habits.png" width="820" alt="OpenHabits on a Mac, showing today's habits">
 </p>
 
-> **This is a beta.** OpenHabits 0.1 is the first public release, so expect a few rough edges. Ideas and bug reports are very welcome in [Issues](https://github.com/Veggies/openhabits/issues).
+> **This is a beta.** OpenHabits is still in its 0.x releases, so expect a few rough edges. Ideas and bug reports are very welcome in [Issues](https://github.com/Veggies/openhabits/issues).
 
 ## What it does
 
@@ -27,21 +27,26 @@
 - **See how it's going.** A square for every week, and a plain summary of each habit.
 - **Look back each week.** A short weekly review, and a scorecard of the habits you already have.
 - **Built around Atomic Habits.** Who you want to become, and the four laws, for every habit.
+- **Tasks for one-off to-dos.** List what's due today, coming up or someday, or sort it into an Eisenhower matrix by what's important and what's urgent. Today's tasks show alongside your habits.
 - **Focus timer, reminders and your calendar.** A focus timer with breaks, a nudge at each habit's time, and your habits in your calendar app.
+- **Ask an AI agent how it's going.** The app works as a command too: `summary` hands an agent everything it needs to look over your habits and suggest changes, without touching your data.
 - **Your data, on your own server.** Each person in your household gets a private account, and it works away from home too.
 
 <table>
 <tr>
+<td align="center"><img src="docs/images/mac-tasks.png" alt="Tasks sorted into the Eisenhower matrix"><br><sub>Tasks, in the Eisenhower matrix</sub></td>
 <td align="center"><img src="docs/images/mac-progress.png" alt="Progress"><br><sub>Progress, week by week</sub></td>
+</tr>
+<tr>
 <td align="center"><img src="docs/images/mac-checkin.png" alt="A size check-in"><br><sub>Start small, then grow</sub></td>
-</tr>
-<tr>
 <td align="center"><img src="docs/images/mac-plan.png" alt="A habit's Atomic Habits plan"><br><sub>Your Atomic Habits plan</sub></td>
-<td align="center"><img src="docs/images/mac-reflect.png" alt="The weekly review"><br><sub>The weekly review</sub></td>
 </tr>
 <tr>
+<td align="center"><img src="docs/images/mac-reflect.png" alt="The weekly review"><br><sub>The weekly review</sub></td>
 <td align="center"><img src="docs/images/mac-focus.png" alt="The focus timer"><br><sub>Focus timer</sub></td>
-<td align="center"><img src="docs/images/server-settings.png" alt="The server's settings page"><br><sub>Your server's settings page</sub></td>
+</tr>
+<tr>
+<td align="center" colspan="2"><img src="docs/images/server-settings.png" width="540" alt="The server's settings page"><br><sub>Your server's settings page</sub></td>
 </tr>
 </table>
 

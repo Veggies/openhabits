@@ -664,11 +664,15 @@ class _TaskDialogState extends State<_TaskDialog> {
 
   Future<void> _pickDue() async {
     final today = AppScope.read(context).repo.today;
+    // The range always includes the date already set, however far off.
+    final initial = _due ?? today;
+    final earliest = DateTime(today.year - 5);
+    final latest = DateTime(today.year + 10);
     final picked = await showDatePicker(
       context: context,
-      initialDate: _due ?? today,
-      firstDate: DateTime(today.year - 5),
-      lastDate: DateTime(today.year + 10),
+      initialDate: initial,
+      firstDate: initial.isBefore(earliest) ? initial : earliest,
+      lastDate: initial.isAfter(latest) ? initial : latest,
     );
     if (picked != null) setState(() => _due = picked);
   }

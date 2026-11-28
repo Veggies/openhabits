@@ -142,4 +142,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Show the tour again'), findsNothing);
   });
+
+  testWidgets('a due date far in the past can still be changed', (
+    tester,
+  ) async {
+    final repo = await pumpApp(tester, const Size(1400, 900));
+    repo.addTask('Old task', due: DateTime(repo.today.year - 20, 1, 1));
+    await go(tester, 'Tasks');
+    await tester.tap(find.text('Old task'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Change date'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('OK'), findsOneWidget);
+  });
 }
