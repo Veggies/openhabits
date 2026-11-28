@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'cli.dart';
 import 'data/focus_controller.dart';
 import 'data/local_store.dart';
 import 'data/reminders.dart';
@@ -12,8 +15,14 @@ import 'ui/common.dart';
 import 'ui/onboarding.dart';
 import 'ui/shell.dart';
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  // `openhabits summary` and the like answer and quit before the window
+  // shows: the window only appears once the first frame is drawn.
+  if (await runCommand(args) case final status?) {
+    await stdout.flush();
+    exit(status);
+  }
   final dir = await getApplicationSupportDirectory();
   await dir.create(recursive: true);
   final store = LocalStore.open('${dir.path}/data.sqlite');

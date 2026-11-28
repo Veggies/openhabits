@@ -13,7 +13,7 @@ extension Repo {
         let today = self.today
         let habits = self.habits
         var out: [String: JSONValue] = [
-            "about": .string("Your OpenHabits data on this device, as of \(Timestamp.format(now)). Habits are ones you're building or breaking; tasks are one-off to-dos. Each day shows as done (for a habit you're breaking, stayed clear), missed, day off (a planned rest that doesn't break a streak), not scheduled, or today (not checked in yet)."),
+            "about": .string("Your OpenHabits data on this device, as of generatedAt. Habits are ones you're building or breaking; tasks are one-off to-dos. Each day shows as done (for a habit you're breaking, stayed clear), missed, day off (a planned rest that doesn't break a streak), not scheduled, or today (not checked in yet)."),
             "generatedAt": .string(Timestamp.format(now)),
             "today": .string(Days.key(today)),
             "weekStartsOn": weekStart == Days.monday ? "Monday" : "Sunday",

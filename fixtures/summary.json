@@ -1,0 +1,807 @@
+{
+ "about": "What `openhabits summary` prints for these stored rows, on 'today' at 'hour' o'clock local time. Both apps must print the same, apart from 'generatedAt'. Times are kept away from midnight so the days come out the same in any time zone from about UTC-8 to UTC+8.",
+ "today": "2026-11-28",
+ "hour": 20,
+ "rows": [
+  {
+   "table": "prefs",
+   "id": "me",
+   "fields": {
+    "weekStart": 1,
+    "focusGoal": 3
+   }
+  },
+  {
+   "table": "habits",
+   "id": "read",
+   "fields": {
+    "name": "Read",
+    "order": 1,
+    "twoMinute": "Read five pages",
+    "stackAfter": "pour my morning coffee",
+    "identity": "a reader",
+    "time": "21:00",
+    "location": "the armchair",
+    "createdAt": "2026-10-19T12:00:00.000Z",
+    "sizeHistory": [
+     {
+      "text": "Read one page",
+      "since": "2026-10-19"
+     },
+     {
+      "text": "Read five pages",
+      "since": "2026-11-08"
+     }
+    ],
+    "steppedUpAt": "2026-11-08"
+   }
+  },
+  {
+   "table": "habits",
+   "id": "gym",
+   "fields": {
+    "name": "Gym",
+    "order": 2,
+    "weekdays": [
+     1,
+     3,
+     5
+    ],
+    "twoMinute": "Put on my gym clothes",
+    "createdAt": "2026-10-29T12:00:00.000Z"
+   }
+  },
+  {
+   "table": "habits",
+   "id": "scroll",
+   "fields": {
+    "name": "Scrolling in bed",
+    "order": 3,
+    "kind": "quit",
+    "invisible": "Charge my phone outside the bedroom",
+    "createdAt": "2026-11-18T12:00:00.000Z"
+   }
+  },
+  {
+   "table": "habits",
+   "id": "old",
+   "fields": {
+    "name": "Floss",
+    "order": 4,
+    "archived": true,
+    "createdAt": "2026-08-30T12:00:00.000Z"
+   }
+  },
+  {
+   "table": "habits",
+   "id": "gone",
+   "fields": {
+    "name": "Deleted habit",
+    "order": 5,
+    "_deleted": true
+   }
+  },
+  {
+   "table": "habit_checks",
+   "id": "read@2026-11-27",
+   "fields": {
+    "habitId": "read",
+    "date": "2026-11-27",
+    "done": true
+   }
+  },
+  {
+   "table": "habit_checks",
+   "id": "read@2026-11-26",
+   "fields": {
+    "habitId": "read",
+    "date": "2026-11-26",
+    "done": true
+   }
+  },
+  {
+   "table": "habit_checks",
+   "id": "read@2026-11-25",
+   "fields": {
+    "habitId": "read",
+    "date": "2026-11-25",
+    "done": true
+   }
+  },
+  {
+   "table": "habit_checks",
+   "id": "read@2026-11-24",
+   "fields": {
+    "habitId": "read",
+    "date": "2026-11-24",
+    "done": true
+   }
+  },
+  {
+   "table": "habit_checks",
+   "id": "read@2026-11-22",
+   "fields": {
+    "habitId": "read",
+    "date": "2026-11-22",
+    "done": true
+   }
+  },
+  {
+   "table": "habit_checks",
+   "id": "read@2026-11-21",
+   "fields": {
+    "habitId": "read",
+    "date": "2026-11-21",
+    "done": true
+   }
+  },
+  {
+   "table": "habit_checks",
+   "id": "read@2026-11-20",
+   "fields": {
+    "habitId": "read",
+    "date": "2026-11-20",
+    "done": true
+   }
+  },
+  {
+   "table": "habit_checks",
+   "id": "read@2026-11-19",
+   "fields": {
+    "habitId": "read",
+    "date": "2026-11-19",
+    "done": true
+   }
+  },
+  {
+   "table": "habit_checks",
+   "id": "read@2026-11-18",
+   "fields": {
+    "habitId": "read",
+    "date": "2026-11-18",
+    "done": true
+   }
+  },
+  {
+   "table": "habit_checks",
+   "id": "read@2026-11-17",
+   "fields": {
+    "habitId": "read",
+    "date": "2026-11-17",
+    "done": true
+   }
+  },
+  {
+   "table": "habit_checks",
+   "id": "read@2026-11-16",
+   "fields": {
+    "habitId": "read",
+    "date": "2026-11-16",
+    "done": true
+   }
+  },
+  {
+   "table": "habit_checks",
+   "id": "read@2026-11-15",
+   "fields": {
+    "habitId": "read",
+    "date": "2026-11-15",
+    "done": true
+   }
+  },
+  {
+   "table": "habit_checks",
+   "id": "read@2026-11-14",
+   "fields": {
+    "habitId": "read",
+    "date": "2026-11-14",
+    "done": true
+   }
+  },
+  {
+   "table": "habit_checks",
+   "id": "read@2026-11-23",
+   "fields": {
+    "habitId": "read",
+    "date": "2026-11-23",
+    "off": true
+   }
+  },
+  {
+   "table": "habit_checks",
+   "id": "gym@2026-11-27",
+   "fields": {
+    "habitId": "gym",
+    "date": "2026-11-27",
+    "done": true
+   }
+  },
+  {
+   "table": "habit_checks",
+   "id": "gym@2026-11-23",
+   "fields": {
+    "habitId": "gym",
+    "date": "2026-11-23",
+    "done": true
+   }
+  },
+  {
+   "table": "habit_checks",
+   "id": "gym@2026-11-20",
+   "fields": {
+    "habitId": "gym",
+    "date": "2026-11-20",
+    "done": true
+   }
+  },
+  {
+   "table": "habit_checks",
+   "id": "scroll@2026-11-27",
+   "fields": {
+    "habitId": "scroll",
+    "date": "2026-11-27",
+    "done": true
+   }
+  },
+  {
+   "table": "habit_checks",
+   "id": "scroll@2026-11-26",
+   "fields": {
+    "habitId": "scroll",
+    "date": "2026-11-26",
+    "done": true
+   }
+  },
+  {
+   "table": "habit_checks",
+   "id": "scroll@2026-11-25",
+   "fields": {
+    "habitId": "scroll",
+    "date": "2026-11-25",
+    "done": true
+   }
+  },
+  {
+   "table": "habit_checks",
+   "id": "scroll@2026-11-24",
+   "fields": {
+    "habitId": "scroll",
+    "date": "2026-11-24",
+    "done": true
+   }
+  },
+  {
+   "table": "habit_checks",
+   "id": "scroll@2026-11-22",
+   "fields": {
+    "habitId": "scroll",
+    "date": "2026-11-22",
+    "done": true
+   }
+  },
+  {
+   "table": "habit_checks",
+   "id": "scroll@2026-11-21",
+   "fields": {
+    "habitId": "scroll",
+    "date": "2026-11-21",
+    "done": true
+   }
+  },
+  {
+   "table": "habit_checks",
+   "id": "scroll@2026-11-20",
+   "fields": {
+    "habitId": "scroll",
+    "date": "2026-11-20",
+    "done": true
+   }
+  },
+  {
+   "table": "habit_checks",
+   "id": "scroll@2026-11-19",
+   "fields": {
+    "habitId": "scroll",
+    "date": "2026-11-19",
+    "done": true
+   }
+  },
+  {
+   "table": "scorecard",
+   "id": "s1",
+   "fields": {
+    "text": "Wake up",
+    "rating": "=",
+    "order": 1
+   }
+  },
+  {
+   "table": "scorecard",
+   "id": "s2",
+   "fields": {
+    "text": "Check my phone",
+    "rating": "-",
+    "order": 2
+   }
+  },
+  {
+   "table": "scorecard",
+   "id": "s3",
+   "fields": {
+    "text": "Go for a walk",
+    "rating": "+",
+    "order": 3
+   }
+  },
+  {
+   "table": "reviews",
+   "id": "2026-11-16",
+   "fields": {
+    "wentWell": "Read every night",
+    "improve": "Pack the gym bag the night before",
+    "didntGoWell": "  "
+   }
+  },
+  {
+   "table": "focus_sessions",
+   "id": "f1",
+   "fields": {
+    "start": "2026-11-28T15:00:00.000Z",
+    "minutes": 25,
+    "habitId": "read"
+   }
+  },
+  {
+   "table": "focus_sessions",
+   "id": "f2",
+   "fields": {
+    "start": "2026-11-26T15:00:00.000Z",
+    "minutes": 25,
+    "habitId": null
+   }
+  },
+  {
+   "table": "focus_sessions",
+   "id": "f3",
+   "fields": {
+    "start": "2026-11-08T15:00:00.000Z",
+    "minutes": 25
+   }
+  },
+  {
+   "table": "rewards",
+   "id": "r1",
+   "fields": {
+    "name": "An episode of a show",
+    "cost": 4,
+    "order": 1
+   }
+  },
+  {
+   "table": "tasks",
+   "id": "t1",
+   "fields": {
+    "title": "Pay the rent",
+    "due": "2026-11-28",
+    "important": true,
+    "urgent": true,
+    "done": false,
+    "created": "2026-11-25T15:00:00.000Z"
+   }
+  },
+  {
+   "table": "tasks",
+   "id": "t2",
+   "fields": {
+    "title": "Renew the passport",
+    "due": "2026-12-04",
+    "important": true,
+    "done": false,
+    "created": "2026-11-25T15:01:00.000Z"
+   }
+  },
+  {
+   "table": "tasks",
+   "id": "t3",
+   "fields": {
+    "title": "Learn to juggle",
+    "done": false,
+    "created": "2026-11-25T15:02:00.000Z"
+   }
+  },
+  {
+   "table": "tasks",
+   "id": "t4",
+   "fields": {
+    "title": "Book the flights",
+    "done": true,
+    "doneAt": "2026-11-26T15:00:00.000Z",
+    "created": "2026-11-19T15:00:00.000Z"
+   }
+  },
+  {
+   "table": "tasks",
+   "id": "t5",
+   "fields": {
+    "title": "Finished long ago",
+    "done": true,
+    "doneAt": "2026-10-29T15:00:00.000Z",
+    "created": "2026-10-19T15:00:00.000Z"
+   }
+  }
+ ],
+ "summary": {
+  "about": "Your OpenHabits data on this device, as of generatedAt. Habits are ones you're building or breaking; tasks are one-off to-dos. Each day shows as done (for a habit you're breaking, stayed clear), missed, day off (a planned rest that doesn't break a streak), not scheduled, or today (not checked in yet).",
+  "archivedHabits": [
+   {
+    "id": "old",
+    "name": "Floss"
+   }
+  ],
+  "focus": {
+   "dailyGoal": 3,
+   "last7Days": {
+    "minutes": 50,
+    "sessions": 2
+   },
+   "sessionsToday": 1
+  },
+  "habits": [
+   {
+    "days": [
+     "Mon",
+     "Tue",
+     "Wed",
+     "Thu",
+     "Fri",
+     "Sat",
+     "Sun"
+    ],
+    "id": "read",
+    "kind": "building",
+    "last30Days": {
+     "done": 13,
+     "scheduled": 29
+    },
+    "last7Days": {
+     "done": 5,
+     "scheduled": 6
+    },
+    "missedLastTime": false,
+    "name": "Read",
+    "plan": {
+     "afterI": "pour my morning coffee",
+     "identity": "a reader",
+     "location": "the armchair",
+     "sizeHistory": [
+      {
+       "since": "2026-10-19",
+       "version": "Read one page"
+      },
+      {
+       "since": "2026-11-08",
+       "version": "Read five pages"
+      }
+     ],
+     "startSmall": "Read five pages"
+    },
+    "recentDays": [
+     {
+      "day": "2026-11-15",
+      "status": "done"
+     },
+     {
+      "day": "2026-11-16",
+      "status": "done"
+     },
+     {
+      "day": "2026-11-17",
+      "status": "done"
+     },
+     {
+      "day": "2026-11-18",
+      "status": "done"
+     },
+     {
+      "day": "2026-11-19",
+      "status": "done"
+     },
+     {
+      "day": "2026-11-20",
+      "status": "done"
+     },
+     {
+      "day": "2026-11-21",
+      "status": "done"
+     },
+     {
+      "day": "2026-11-22",
+      "status": "done"
+     },
+     {
+      "day": "2026-11-23",
+      "status": "day off"
+     },
+     {
+      "day": "2026-11-24",
+      "status": "done"
+     },
+     {
+      "day": "2026-11-25",
+      "status": "done"
+     },
+     {
+      "day": "2026-11-26",
+      "status": "done"
+     },
+     {
+      "day": "2026-11-27",
+      "status": "done"
+     },
+     {
+      "day": "2026-11-28",
+      "status": "today"
+     }
+    ],
+    "sizeCheckIn": "It's been sticking. It may be ready to grow a little.",
+    "startedOn": "2026-10-19",
+    "streak": 13,
+    "strength": {
+     "about": "The last four weeks.",
+     "done": 13,
+     "label": "Struggling",
+     "scheduled": 27
+    },
+    "time": "21:00",
+    "today": "today",
+    "totalCheckIns": 13
+   },
+   {
+    "days": [
+     "Mon",
+     "Wed",
+     "Fri"
+    ],
+    "id": "gym",
+    "kind": "building",
+    "last30Days": {
+     "done": 3,
+     "scheduled": 13
+    },
+    "last7Days": {
+     "done": 2,
+     "scheduled": 3
+    },
+    "missedLastTime": false,
+    "name": "Gym",
+    "plan": {
+     "startSmall": "Put on my gym clothes"
+    },
+    "recentDays": [
+     {
+      "day": "2026-11-15",
+      "status": "not scheduled"
+     },
+     {
+      "day": "2026-11-16",
+      "status": "missed"
+     },
+     {
+      "day": "2026-11-17",
+      "status": "not scheduled"
+     },
+     {
+      "day": "2026-11-18",
+      "status": "missed"
+     },
+     {
+      "day": "2026-11-19",
+      "status": "not scheduled"
+     },
+     {
+      "day": "2026-11-20",
+      "status": "done"
+     },
+     {
+      "day": "2026-11-21",
+      "status": "not scheduled"
+     },
+     {
+      "day": "2026-11-22",
+      "status": "not scheduled"
+     },
+     {
+      "day": "2026-11-23",
+      "status": "done"
+     },
+     {
+      "day": "2026-11-24",
+      "status": "not scheduled"
+     },
+     {
+      "day": "2026-11-25",
+      "status": "missed"
+     },
+     {
+      "day": "2026-11-26",
+      "status": "not scheduled"
+     },
+     {
+      "day": "2026-11-27",
+      "status": "done"
+     },
+     {
+      "day": "2026-11-28",
+      "status": "not scheduled"
+     }
+    ],
+    "startedOn": "2026-10-29",
+    "streak": 3,
+    "strength": {
+     "about": "The last four weeks.",
+     "done": 3,
+     "label": "Struggling",
+     "scheduled": 12
+    },
+    "time": null,
+    "today": "not scheduled",
+    "totalCheckIns": 3
+   },
+   {
+    "days": "every day",
+    "daysClear": 4,
+    "id": "scroll",
+    "kind": "breaking",
+    "last30Days": {
+     "done": 8,
+     "scheduled": 11
+    },
+    "last7Days": {
+     "done": 5,
+     "scheduled": 7
+    },
+    "name": "Scrolling in bed",
+    "plan": {
+     "makeItInvisible": "Charge my phone outside the bedroom"
+    },
+    "recentDays": [
+     {
+      "day": "2026-11-18",
+      "status": "missed"
+     },
+     {
+      "day": "2026-11-19",
+      "status": "stayed clear"
+     },
+     {
+      "day": "2026-11-20",
+      "status": "stayed clear"
+     },
+     {
+      "day": "2026-11-21",
+      "status": "stayed clear"
+     },
+     {
+      "day": "2026-11-22",
+      "status": "stayed clear"
+     },
+     {
+      "day": "2026-11-23",
+      "status": "missed"
+     },
+     {
+      "day": "2026-11-24",
+      "status": "stayed clear"
+     },
+     {
+      "day": "2026-11-25",
+      "status": "stayed clear"
+     },
+     {
+      "day": "2026-11-26",
+      "status": "stayed clear"
+     },
+     {
+      "day": "2026-11-27",
+      "status": "stayed clear"
+     },
+     {
+      "day": "2026-11-28",
+      "status": "today"
+     }
+    ],
+    "startedOn": "2026-11-18",
+    "strength": {
+     "about": "The last four weeks.",
+     "done": 8,
+     "label": "Getting there",
+     "scheduled": 11
+    },
+    "time": null,
+    "today": "today",
+    "totalCheckIns": 8
+   }
+  ],
+  "lastWeekReviewDue": false,
+  "rewards": {
+   "list": [
+    {
+     "cost": 4,
+     "name": "An episode of a show"
+    }
+   ],
+   "tomatoesToSpendToday": 1
+  },
+  "scorecard": [
+   {
+    "rating": "neutral",
+    "text": "Wake up"
+   },
+   {
+    "rating": "bad",
+    "text": "Check my phone"
+   },
+   {
+    "rating": "good",
+    "text": "Go for a walk"
+   }
+  ],
+  "tasks": [
+   {
+    "box": "Do it now",
+    "done": false,
+    "doneAt": null,
+    "due": "2026-11-28",
+    "id": "t1",
+    "important": true,
+    "list": "Today",
+    "title": "Pay the rent",
+    "urgent": true
+   },
+   {
+    "box": "Plan it",
+    "done": false,
+    "doneAt": null,
+    "due": "2026-12-04",
+    "id": "t2",
+    "important": true,
+    "list": "Upcoming",
+    "title": "Renew the passport",
+    "urgent": false
+   },
+   {
+    "box": "Later",
+    "done": false,
+    "doneAt": null,
+    "due": null,
+    "id": "t3",
+    "important": false,
+    "list": "Someday",
+    "title": "Learn to juggle",
+    "urgent": false
+   },
+   {
+    "box": "Later",
+    "done": true,
+    "doneAt": "2026-11-26T15:00:00.000Z",
+    "due": null,
+    "id": "t4",
+    "important": false,
+    "list": "Done",
+    "title": "Book the flights",
+    "urgent": false
+   }
+  ],
+  "today": "2026-11-28",
+  "weekStartsOn": "Monday",
+  "weeklyReviews": [
+   {
+    "answers": {
+     "What went well this week?": "Read every night",
+     "What will you change next week?": "Pack the gym bag the night before"
+    },
+    "weekOf": "2026-11-16"
+   }
+  ]
+ }
+}

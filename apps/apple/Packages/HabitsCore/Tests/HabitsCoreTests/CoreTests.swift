@@ -399,6 +399,26 @@ func daysOffCases() throws -> [JSONValue] { try fixture("days_off.json")["cases"
 }
 
 @MainActor @Suite struct Summary {
+    /// fixtures/summary.json: both apps print the same summary for the
+    /// same data.
+    @Test func matchesTheSharedFixture() throws {
+        let f = try fixture("summary.json")
+        let now = Days.parse(f["today"]!.string!)!.addingTimeInterval(Double(f["hour"]!.int!) * 3600)
+        let store = try LocalStore()
+        for row in f["rows"]!.array! {
+            let o = row.object!
+            store.write(o["table"]!.string!, o["id"]!.string!, o["fields"]!.object!)
+        }
+        var got = Repo(store: store, clock: { now }).summary.object!
+        got["generatedAt"] = nil
+        if ProcessInfo.processInfo.environment["PRINT_SUMMARY"] != nil {
+            let e = JSONEncoder()
+            e.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+            print("SUMMARY>>" + String(decoding: try e.encode(JSONValue.object(got)), as: UTF8.self) + "<<SUMMARY")
+        }
+        #expect(JSONValue.object(got) == f["summary"])
+    }
+
     @Test func summarisesHabitsTasksAndReviews() throws {
         let store = try LocalStore()
         // Saturday 28 November 2026, mid-morning.
