@@ -17,7 +17,14 @@ class LocalStore extends ChangeNotifier {
   late Hlc _clock;
   late final String nodeId;
 
-  LocalStore(this._db) {
+  /// [separateDevice]: for `openhabits` commands, which write to the app's
+  /// database from another program. They get their own device id, so their
+  /// edits can never tie with the app's, and nothing about the device is
+  /// saved.
+  LocalStore(this._db, {bool separateDevice = false}) {
+    // The app and an `openhabits` command can use the file at once: wait a
+    // moment for the other rather than fail.
+    _db.execute('PRAGMA busy_timeout = 5000');
     _db.execute('''
       CREATE TABLE IF NOT EXISTS fields (
         tbl TEXT NOT NULL,
@@ -33,8 +40,19 @@ class LocalStore extends ChangeNotifier {
       );
       CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
     ''');
-    nodeId = meta('nodeId') ?? _newNodeId();
-    var clock = Hlc.zero(nodeId);
+    nodeId = separateDevice ? _randomId(8) : meta('nodeId') ?? _newNodeId();
+    _clock = Hlc.zero(nodeId);
+    _load();
+  }
+
+  /// Reads every field from the database into memory.
+  void _load() {
+    // Noted first, so a change that lands while this reads is picked up
+    // next time rather than taken as already seen.
+    final version = _currentDataVersion();
+    _tables.clear();
+    _hlcs.clear();
+    var clock = _clock;
     for (final row in _db.select('SELECT * FROM fields')) {
       final hlc = Hlc.parse(row['hlc'] as String);
       _put(
@@ -47,9 +65,29 @@ class LocalStore extends ChangeNotifier {
       clock = clock.receive(hlc, DateTime.now().millisecondsSinceEpoch);
     }
     _clock = clock;
+    _dataVersion = version;
   }
 
-  factory LocalStore.open(String path) => LocalStore(sqlite3.open(path));
+  /// SQLite's count of changes made by other connections to the file.
+  int _dataVersion = 0;
+
+  int _currentDataVersion() =>
+      _db.select('PRAGMA data_version').first.values.first as int;
+
+  /// Reloads if another program, such as an `openhabits` command, has
+  /// changed the database since this last looked, and returns whether it
+  /// did. The app calls this every couple of seconds, and before each edit,
+  /// so it never works from an out-of-date copy. Listeners hear about it,
+  /// so the screens update and sync sends the command's edits.
+  bool reloadIfChangedElsewhere() {
+    if (_currentDataVersion() == _dataVersion) return false;
+    _load();
+    notifyListeners();
+    return true;
+  }
+
+  factory LocalStore.open(String path, {bool separateDevice = false}) =>
+      LocalStore(sqlite3.open(path), separateDevice: separateDevice);
 
   factory LocalStore.inMemory() => LocalStore(sqlite3.openInMemory());
 
@@ -77,6 +115,7 @@ class LocalStore extends ChangeNotifier {
   /// Sets [fields] on a row, creating it if needed, and queues the change.
   void write(String table, String rowId, Fields fields) {
     if (fields.isEmpty) return;
+    reloadIfChangedElsewhere();
     final hlc = _clock = _clock.send(DateTime.now().millisecondsSinceEpoch);
     final changes = [
       for (final MapEntry(:key, :value) in fields.entries)
@@ -119,6 +158,7 @@ class LocalStore extends ChangeNotifier {
   /// back next time so it can tell if it was restored from a backup.
   /// Servers from before tags don't send one.
   void applyRemote(List<Change> changes, int cursor, {String? cursorTag}) {
+    reloadIfChangedElsewhere();
     final now = DateTime.now().millisecondsSinceEpoch;
     final staged = <(String, String, String), Change>{};
     _db.execute('BEGIN');

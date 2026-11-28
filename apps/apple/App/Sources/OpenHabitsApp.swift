@@ -163,6 +163,11 @@ final class AppModel {
         focus = FocusTimer(repo: repo)
         reminders = Reminders(repo: repo)
         store.onChange = { [weak reminders] in reminders?.refreshSoon() }
+        // Picks up changes an `openhabits` command made to the database, so
+        // they show here and sync.
+        Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak store] _ in
+            MainActor.assumeIsolated { _ = store?.reloadIfChangedElsewhere() }
+        }
         reminders.refreshSoon()
         #if DEBUG
         applyDebugLaunchOptions()
