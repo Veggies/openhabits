@@ -397,3 +397,79 @@ func daysOffCases() throws -> [JSONValue] { try fixture("days_off.json")["cases"
         #expect(r.tasksForToday.map(\.id) == [rent])  // due yesterday, so overdue now
     }
 }
+
+@MainActor @Suite struct Summary {
+    /// fixtures/summary.json: both apps print the same summary for the
+    /// same data.
+    @Test func matchesTheSharedFixture() throws {
+        let f = try fixture("summary.json")
+        let now = Days.parse(f["today"]!.string!)!.addingTimeInterval(Double(f["hour"]!.int!) * 3600)
+        let store = try LocalStore()
+        for row in f["rows"]!.array! {
+            let o = row.object!
+            store.write(o["table"]!.string!, o["id"]!.string!, o["fields"]!.object!)
+        }
+        var got = Repo(store: store, clock: { now }).summary.object!
+        got["generatedAt"] = nil
+        if ProcessInfo.processInfo.environment["PRINT_SUMMARY"] != nil {
+            let e = JSONEncoder()
+            e.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+            print("SUMMARY>>" + String(decoding: try e.encode(JSONValue.object(got)), as: UTF8.self) + "<<SUMMARY")
+        }
+        #expect(JSONValue.object(got) == f["summary"])
+    }
+
+    @Test func summarisesHabitsTasksAndReviews() throws {
+        let store = try LocalStore()
+        // Saturday 28 November 2026, mid-morning.
+        let now = Days.parse("2026-11-28")!.addingTimeInterval(10 * 3600)
+        let r = Repo(store: store, clock: { now })
+        let today = r.today
+        let read = r.createHabit([
+            "name": "Read", "twoMinute": "Read one page", "stackAfter": "After I pour my coffee",
+            "identity": "a reader", "time": "21:00",
+        ])
+        r.updateHabit(read, ["createdAt": .string(Timestamp.format(Days.add(today, -20)))])
+        for d in 1...3 { r.setDone(read, Days.add(today, -d), true) }
+        r.setOff(read, Days.add(today, -4), true)
+        let scroll = r.createHabit(["name": "Scrolling in bed", "kind": "quit"])
+        r.updateHabit(scroll, ["createdAt": .string(Timestamp.format(Days.add(today, -5)))])
+        r.setDone(scroll, Days.add(today, -1), true)
+        r.addTask(title: "Pay the rent", due: today, important: true, urgent: true)
+        r.addScorecardItem("Check my phone")
+        r.rateScorecardItem(r.scorecard[0].id, "-")
+        r.saveReview(Days.add(today, -7), prompt: "wentWell", answer: "Read every night")
+
+        let s = r.summary.object!
+        #expect(s["today"] == "2026-11-28")
+        let habits = s["habits"]!.array!.map { $0.object! }
+        let h = habits.first { $0["name"] == "Read" }!
+        #expect(h["kind"] == "building")
+        #expect(h["streak"] == 3)
+        #expect(h["today"] == "today")
+        #expect(h["time"] == "21:00")
+        let plan = h["plan"]!.object!
+        #expect(plan["startSmall"] == "Read one page")
+        #expect(plan["afterI"] == "pour my coffee")  // the lead words come off when saved
+        #expect(plan["identity"] == "a reader")
+        let days = h["recentDays"]!.array!.map { $0.object! }
+        #expect(days.count == 14)
+        #expect(days.last?["status"] == "today")
+        #expect(days.first { $0["day"] == "2026-11-24" }?["status"] == "day off")
+        #expect(days.first { $0["day"] == "2026-11-23" }?["status"] == "missed")
+
+        let q = habits.first { $0["name"] == "Scrolling in bed" }!
+        #expect(q["kind"] == "breaking")
+        #expect(q["days"] == "every day")
+        #expect(q["daysClear"] == 1)
+        #expect(q["streak"] == nil)
+        #expect(q["recentDays"]!.array!.count == 6)  // only from the day it started
+        #expect(q["recentDays"]!.array!.dropLast().last?.object?["status"] == "stayed clear")
+
+        #expect(s["tasks"]!.array!.first?.object?["box"] == "Do it now")
+        #expect(s["scorecard"] == [["text": "Check my phone", "rating": "bad"]])
+        let review = s["weeklyReviews"]!.array!.first!.object!
+        #expect(review["answers"] == ["What went well this week?": "Read every night"])
+        #expect(s["lastWeekReviewDue"] == false)
+    }
+}

@@ -1,7 +1,21 @@
 import HabitsCore
 import SwiftUI
 
+/// Starts the app, or on the Mac answers a command such as
+/// `openhabits summary` and quits without opening a window (see
+/// CommandLineTool.swift).
 @main
+enum Launcher {
+    static func main() {
+        #if os(macOS)
+        if let status = CommandLineTool.run(Array(CommandLine.arguments.dropFirst())) {
+            exit(status)
+        }
+        #endif
+        OpenHabitsApp.main()
+    }
+}
+
 struct OpenHabitsApp: App {
     @State private var app = AppModel()
 
@@ -120,10 +134,14 @@ final class AppModel {
         set { store.setMeta("onboarded", newValue ? "1" : nil) }
     }
 
+    /// The app's own database. On the Mac it's inside the app's sandbox
+    /// folder, which `openhabits` commands share since they're the same app.
+    static var dataPath: String { URL.applicationSupportDirectory.appending(path: "data.sqlite").path }
+
     init() {
         let folder = URL.applicationSupportDirectory
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        var path = folder.appending(path: "data.sqlite").path
+        var path = Self.dataPath
         #if DEBUG
         // -sampleData uses its own database, made fresh each launch, so
         // sample habits never mix with real ones (e.g. for screenshots).

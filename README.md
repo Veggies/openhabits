@@ -77,6 +77,18 @@ Then open `http://<your-server>:8080` in a browser and create your account. The 
 
 Open the app and enter your server's address, or scan the QR code from *Add a device* on the server's settings page.
 
+## Look over your habits with a script or an AI agent
+
+The app also works as a command. It reads the copy of your data on that computer and never changes anything. Run it with `summary`:
+
+| | |
+|---|---|
+| **Mac** | `/Applications/OpenHabits.app/Contents/MacOS/OpenHabits summary` |
+| **Windows** | `.\openhabits.exe summary`, in PowerShell in the folder you unzipped |
+| **Linux** | `./openhabits summary`, in the folder you unpacked. It needs a desktop session, so it won't run over a plain SSH connection. |
+
+`summary` prints everything worth looking over as JSON: each habit with its plan, streak, recent days and how it's going, plus your scorecard, weekly reviews, focus sessions, rewards and tasks. You can point an AI agent at it and ask how your habits are going and what to change. Run it with `help` to see every command.
+
 ## For developers
 
 How it's built, how sync works and how to run the tests: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
