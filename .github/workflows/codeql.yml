@@ -93,13 +93,26 @@ jobs:
       - name: Generate the Xcode project
         working-directory: apps/apple
         run: brew install xcodegen && xcodegen generate
+      # Also before CodeQL starts watching: resolving the HabitsCore package
+      # took six and a half minutes with CodeQL tracing every compiler run.
+      - name: Resolve the Swift package
+        working-directory: apps/apple
+        run: xcodebuild -resolvePackageDependencies -project OpenHabits.xcodeproj -scheme OpenHabits -derivedDataPath build/codeql
       - uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
         with:
           languages: swift
           build-mode: manual
+      # Apple Silicon only: a universal build compiled every file twice, and
+      # the code is the same for Intel, so the scan finds the same things.
+      # Previews and the index are for Xcode, so they're left out too.
       - name: Build the Mac app
         working-directory: apps/apple
-        run: xcodebuild build -project OpenHabits.xcodeproj -scheme OpenHabits -configuration Debug -destination 'generic/platform=macOS' -derivedDataPath build/codeql CODE_SIGNING_ALLOWED=NO
+        run: >-
+          xcodebuild build -project OpenHabits.xcodeproj -scheme OpenHabits
+          -configuration Debug -destination 'generic/platform=macOS'
+          -derivedDataPath build/codeql CODE_SIGNING_ALLOWED=NO
+          ARCHS=arm64 ONLY_ACTIVE_ARCH=YES ENABLE_PREVIEWS=NO
+          ENABLE_DEBUG_DYLIB=NO COMPILER_INDEX_STORE_ENABLE=NO
       - uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
         with:
           category: /language:swift
