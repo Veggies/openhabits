@@ -1,5 +1,5 @@
 {
- "about": "What `openhabits summary` prints for these stored rows, on 'today' at 'hour' o'clock local time. Both apps must print the same, apart from 'generatedAt'. Times are kept away from midnight so the days come out the same in any time zone from about UTC-8 to UTC+8.",
+ "about": "What `openhabits summary` prints for these stored rows, on 'today' at 'hour' o'clock local time. Both apps must print the same, apart from 'generatedAt'. Times are kept away from midnight so the days come out the same in any time zone from about UTC-8 to UTC+8. Times with more than millisecond precision print to the millisecond in both.",
  "today": "2026-11-28",
  "hour": 20,
  "rows": [
@@ -428,6 +428,16 @@
     "doneAt": "2026-10-29T15:00:00.000Z",
     "created": "2026-10-19T15:00:00.000Z"
    }
+  },
+  {
+   "table": "tasks",
+   "id": "t6",
+   "fields": {
+    "title": "Water the plants",
+    "done": true,
+    "doneAt": "2026-11-27T15:00:00.123456Z",
+    "created": "2026-11-20T15:00:00.000Z"
+   }
   }
  ],
  "summary": {
@@ -778,6 +788,17 @@
     "important": false,
     "list": "Someday",
     "title": "Learn to juggle",
+    "urgent": false
+   },
+   {
+    "box": "Later",
+    "done": true,
+    "doneAt": "2026-11-27T15:00:00.123Z",
+    "due": null,
+    "id": "t6",
+    "important": false,
+    "list": "Done",
+    "title": "Water the plants",
     "urgent": false
    },
    {

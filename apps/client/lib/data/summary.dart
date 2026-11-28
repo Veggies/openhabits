@@ -102,7 +102,20 @@ Map<String, Object?> summary(Repo repo) {
 const _ratingNames = {'+': 'good', '-': 'bad', '=': 'neutral'};
 const _dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-String _timestamp(DateTime d) => d.toUtc().toIso8601String();
+/// To the millisecond, as the Mac app writes it, even if the stored time
+/// has microseconds.
+String _timestamp(DateTime d) {
+  final u = d.toUtc();
+  return DateTime.utc(
+    u.year,
+    u.month,
+    u.day,
+    u.hour,
+    u.minute,
+    u.second,
+    u.millisecond,
+  ).toIso8601String();
+}
 
 Map<String, Object?> _habit(Repo repo, Habit h, DateTime today) {
   final p = h.plan;
