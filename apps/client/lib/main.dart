@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:dynamic_color/dynamic_color.dart';
@@ -26,6 +27,12 @@ Future<void> main(List<String> args) async {
   final dir = await getApplicationSupportDirectory();
   await dir.create(recursive: true);
   final store = LocalStore.open('${dir.path}/data.sqlite');
+  // Picks up changes an `openhabits` command made to the database, so they
+  // show here and sync.
+  Timer.periodic(
+    const Duration(seconds: 2),
+    (_) => store.reloadIfChangedElsewhere(),
+  );
   final repo = Repo(store);
   final sync = SyncEngine(store)..start();
   final reminders = Reminders.supported ? (Reminders(repo)..start()) : null;

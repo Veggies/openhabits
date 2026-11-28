@@ -29,7 +29,7 @@
 - **Built around Atomic Habits.** Who you want to become, and the four laws, for every habit.
 - **Tasks for one-off to-dos.** List what's due today, coming up or someday, or sort it into an Eisenhower matrix by what's important and what's urgent. Today's tasks show alongside your habits.
 - **Focus timer, reminders and your calendar.** A focus timer with breaks, a nudge at each habit's time, and your habits in your calendar app.
-- **Ask an AI agent how it's going.** The app works as a command too: `summary` hands an agent everything it needs to look over your habits and suggest changes, without touching your data.
+- **Ask an AI agent how it's going.** The app works as a command too, so an agent can look over your habits, suggest changes, and check in, plan habits or add tasks when you ask it to.
 - **Your data, on your own server.** Each person in your household gets a private account, and it works away from home too.
 
 <table>
@@ -79,15 +79,17 @@ Open the app and enter your server's address, or scan the QR code from *Add a de
 
 ## Look over your habits with a script or an AI agent
 
-The app also works as a command. It reads the copy of your data on that computer and never changes anything. Run it with `summary`:
+The app also works as a command, called `openhabits` if you installed with Homebrew. For example, with `summary`:
 
 | | |
 |---|---|
-| **Mac** | `/Applications/OpenHabits.app/Contents/MacOS/OpenHabits summary` |
+| **Mac** | `openhabits summary` with Homebrew, or `/Applications/OpenHabits.app/Contents/MacOS/OpenHabits summary` |
 | **Windows** | `.\openhabits.exe summary`, in PowerShell in the folder you unzipped |
 | **Linux** | `./openhabits summary`, in the folder you unpacked. It needs a desktop session, so it won't run over a plain SSH connection. |
 
-`summary` prints everything worth looking over as JSON: each habit with its plan, streak, recent days and how it's going, plus your scorecard, weekly reviews, focus sessions, rewards and tasks. You can point an AI agent at it and ask how your habits are going and what to change. Run it with `help` to see every command.
+`summary` prints everything worth looking over as JSON: each habit with its plan, streak, recent days and how it's going, plus your scorecard, weekly reviews, focus sessions, rewards and tasks. Other commands make changes, such as `check Read`, `day-off Gym --day tomorrow`, `edit-habit Read --start-small "Read ten pages"` or `add-task "Pay the rent" --due 2026-12-04 --important`. Changes sync like anything you tap in the app, and if the app is open it shows them within a couple of seconds. Run it with `help` to see every command.
+
+You can point an AI agent at it and ask how your habits are going, or ask it to make changes for you.
 
 ## For developers
 

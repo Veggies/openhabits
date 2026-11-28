@@ -1,25 +1,16 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 
+import 'commands.dart';
 import 'data/local_store.dart';
 import 'data/repo.dart';
-import 'data/summary.dart';
+
+export 'commands.dart' show commandHelp, sortKeys;
 
 /// `openhabits` commands, for scripts and AI agents on this computer. The
-/// command is the app itself, so it reads the same data the app does.
-/// Nothing here changes your data. Matches CommandLineTool.swift.
-const commandHelp =
-    "OpenHabits, from the command line. Everything is read from this "
-    "computer's copy of your data, which stays in sync with your server, and "
-    'nothing is changed.\n'
-    '\n'
-    'Commands:\n'
-    '  openhabits summary   Everything worth looking over, as JSON: each habit '
-    "with its plan, streak, recent days and how it's going, plus the "
-    'scorecard, weekly reviews, focus sessions, rewards and tasks.\n'
-    '  openhabits help      This help.\n';
+/// command is the app itself, so it uses the same data the app does. What
+/// each command does is in commands.dart. Matches CommandLineTool.swift.
 
 /// Runs the command in [args] and returns the exit status, or null if the
 /// app was started normally and should open its window. Only a plain word
@@ -29,45 +20,52 @@ Future<int?> runCommand(List<String> args) async {
   if (args.isEmpty) return null;
   final command = args.first;
   if (command.startsWith('-') && command != '--help') return null;
-  switch (command) {
-    case 'help' || '--help':
-      stdout.write(commandHelp);
-      return 0;
-    case 'summary':
-      final path =
-          '${(await getApplicationSupportDirectory()).path}/data.sqlite';
-      if (!File(path).existsSync()) {
-        stderr.writeln(
-          "There's nothing to show yet, because OpenHabits hasn't been opened "
-          'on this computer. Open the app once to set it up.',
-        );
-        return 1;
-      }
-      try {
-        final repo = Repo(LocalStore.open(path));
-        stdout.writeln(
-          const JsonEncoder.withIndent('  ').convert(sortKeys(summary(repo))),
-        );
-        return 0;
-      } catch (e) {
-        stderr.writeln(
-          "Couldn't read your OpenHabits data: $e. If the app is busy "
-          'syncing, try again in a moment.',
-        );
-        return 1;
-      }
-    default:
-      stderr.write("“$command” isn't an OpenHabits command.\n\n$commandHelp");
-      return 2;
+  if (command == 'help' || command == '--help') {
+    stdout.write(commandHelp);
+    return 0;
+  }
+  if (!_commands.contains(command)) {
+    stderr.write("“$command” isn't an OpenHabits command.\n\n$commandHelp");
+    return 2;
+  }
+  try {
+    final path = '${(await getApplicationSupportDirectory()).path}/data.sqlite';
+    if (!File(path).existsSync()) {
+      stderr.writeln(
+        "OpenHabits hasn't been opened on this computer yet, so there's no "
+        'data to use. Open the app once to set it up.',
+      );
+      return 1;
+    }
+    // Its own device id, so its edits never tie with the app's. The app
+    // picks the changes up within a couple of seconds and syncs them.
+    final repo = Repo(LocalStore.open(path, separateDevice: true));
+    final outcome = runCommandOn(args, repo);
+    stdout.write(outcome.output);
+    stderr.write(outcome.error);
+    return outcome.status;
+  } catch (e) {
+    stderr.writeln(
+      "Couldn't open your OpenHabits data: $e. If the app is busy syncing, "
+      'try again in a moment.',
+    );
+    return 1;
   }
 }
 
-/// Keys in alphabetical order at every level, as the Mac app prints them,
-/// so both print the same text.
-Object? sortKeys(Object? v) => switch (v) {
-  Map() => {
-    for (final k in (v.keys.cast<String>().toList()..sort())) k: sortKeys(v[k]),
-  },
-  List() => [for (final e in v) sortKeys(e)],
-  _ => v,
+const _commands = {
+  'summary',
+  'check',
+  'uncheck',
+  'day-off',
+  'add-habit',
+  'edit-habit',
+  'archive-habit',
+  'add-task',
+  'edit-task',
+  'done-task',
+  'reopen-task',
+  'delete-task',
+  'add-scorecard',
+  'review',
 };

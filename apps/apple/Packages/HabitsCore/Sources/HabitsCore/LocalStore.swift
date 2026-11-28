@@ -31,8 +31,15 @@ public final class LocalStore {
     /// it can be reused until then.
     public private(set) var revision = 0
 
-    public init(path: String? = nil) throws {
+    /// `separateDevice`: for `openhabits` commands, which write to the
+    /// app's database from another program. They get their own device id,
+    /// so their edits can never tie with the app's, and nothing about the
+    /// device is saved.
+    public init(path: String? = nil, separateDevice: Bool = false) throws {
         db = try SQLiteDatabase(path: path ?? ":memory:")
+        // The app and an `openhabits` command can use the file at once:
+        // wait a moment for the other rather than fail.
+        try db.execute("PRAGMA busy_timeout = 5000")
         try db.execute("""
             CREATE TABLE IF NOT EXISTS fields (
               tbl TEXT NOT NULL,
@@ -48,24 +55,63 @@ public final class LocalStore {
             );
             CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
             """)
-        let existing = try db.query("SELECT value FROM meta WHERE key = 'nodeId'").first?[0]
-        let node = existing.flatMap { $0 } ?? Self.randomId(bytes: 8)
-        nodeId = node
-        if existing == nil {
-            try db.run("INSERT OR REPLACE INTO meta (key, value) VALUES ('nodeId', ?)", [node])
+        if separateDevice {
+            nodeId = Self.randomId(bytes: 8)
+        } else {
+            let existing = try db.query("SELECT value FROM meta WHERE key = 'nodeId'").first?[0]
+            nodeId = existing.flatMap { $0 } ?? Self.randomId(bytes: 8)
+            if existing == nil {
+                try db.run("INSERT OR REPLACE INTO meta (key, value) VALUES ('nodeId', ?)", [nodeId])
+            }
         }
-        var latest = HLC.zero(node)
+        clock = HLC.zero(nodeId)
+        try load()
+    }
+
+    /// Reads every field from the database into memory.
+    private func load() throws {
+        var latest = clock
         var loaded: [String: [String: Fields]] = [:]
+        var stamps: [String: HLC] = [:]
         for row in try db.query("SELECT tbl, row_id, field, value, hlc FROM fields") {
             guard let table = row[0], let id = row[1], let field = row[2],
                 let packed = row[4], let hlc = HLC.parse(packed)
             else { continue }
             loaded[table, default: [:]][id, default: [:]][field] = JSONValue.decode(row[3] ?? "null")
-            hlcs[Self.key(table, id, field)] = hlc
+            stamps[Self.key(table, id, field)] = hlc
             latest = latest.receive(hlc, Self.nowMillis())
         }
         tables = loaded
+        hlcs = stamps
         clock = latest
+        dataVersion = currentDataVersion()
+    }
+
+    /// SQLite's count of changes made by other connections to the file.
+    @ObservationIgnored private var dataVersion = 0
+
+    private func currentDataVersion() -> Int {
+        Int((try? db.query("PRAGMA data_version").first?[0]).flatMap { $0 } ?? "0") ?? 0
+    }
+
+    /// Reloads if another program, such as an `openhabits` command, has
+    /// changed the database since this last looked. Returns whether it
+    /// did. The app calls this every couple of seconds, and before each
+    /// edit, so it never works from an out-of-date copy.
+    @discardableResult
+    public func reloadIfChangedElsewhere() -> Bool {
+        guard currentDataVersion() != dataVersion else { return false }
+        do {
+            try load()
+        } catch {
+            return false
+        }
+        revision += 1
+        metaRevision += 1
+        // Its edits wait in the outbox, like the app's own: send them soon.
+        onLocalWrite?()
+        onChange?()
+        return true
     }
 
     private static func key(_ t: String, _ r: String, _ f: String) -> String { "\(t)\u{1}\(r)\u{1}\(f)" }
@@ -87,6 +133,7 @@ public final class LocalStore {
     /// Sets fields on a row, creating it if needed, and queues the change.
     public func write(_ table: String, _ rowId: String, _ fields: Fields) {
         guard !fields.isEmpty else { return }
+        reloadIfChangedElsewhere()
         clock = clock.send(Self.nowMillis())
         let hlc = clock
         let encoder = JSONEncoder()
@@ -124,6 +171,7 @@ public final class LocalStore {
     /// back next time so it can tell if it was restored from a backup.
     /// Servers from before tags don't send one.
     public func applyRemote(_ changes: [Change], cursor: Int, cursorTag: String? = nil) throws {
+        reloadIfChangedElsewhere()
         let now = Self.nowMillis()
         var staged: [String: Change] = [:]
         try db.transaction {

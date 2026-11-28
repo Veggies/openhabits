@@ -473,3 +473,104 @@ func daysOffCases() throws -> [JSONValue] { try fixture("days_off.json")["cases"
         #expect(s["lastWeekReviewDue"] == false)
     }
 }
+
+@MainActor @Suite struct CommandsTests {
+    func repo() throws -> Repo {
+        let now = Days.parse("2026-11-28")!.addingTimeInterval(10 * 3600)
+        return Repo(store: try LocalStore(), clock: { now })
+    }
+
+    func run(_ r: Repo, _ args: String...) -> Commands.Outcome { Commands.run(args, repo: r) }
+
+    @Test func habitsCanBeAddedPlannedAndCheckedIn() throws {
+        let r = try repo()
+        #expect(run(r, "add-habit", "Read", "--days", "mon,wed,fri", "--time", "9:05",
+            "--identity", "I am a reader", "--start-small", "Read one page", "--after", "After I pour my coffee").status == 0)
+        let h = try #require(r.habits.first)
+        #expect(h.weekdays == [1, 3, 5])
+        #expect(h.plan.time == "09:05")
+        #expect(h.plan.identity == "a reader")  // the lead words come off, as in the app
+        #expect(h.plan.stackAfter == "pour my coffee")
+        #expect(h.plan.twoMinute == "Read one page")
+
+        #expect(run(r, "check", "read").status == 0)  // any case
+        #expect(r.isDone(h.id, r.today))
+        #expect(run(r, "uncheck", "Read", "--day", "today").status == 0)
+        #expect(!r.isDone(h.id, r.today))
+        #expect(run(r, "day-off", "rea", "--day", "yesterday").status == 0)  // part of the name
+        #expect(r.isOff(h.id, Days.add(r.today, -1)))
+        #expect(run(r, "day-off", "Read", "--day", "yesterday", "--undo").status == 0)
+        #expect(!r.isOff(h.id, Days.add(r.today, -1)))
+
+        // A new small version keeps the old one in its history.
+        #expect(run(r, "edit-habit", "Read", "--start-small", "Read five pages", "--name", "Reading").status == 0)
+        let edited = try #require(r.habit(h.id))
+        #expect(edited.name == "Reading")
+        #expect(edited.plan.sizeHistory.map(\.text) == ["Read one page", "Read five pages"])
+
+        #expect(run(r, "archive-habit", "Reading").status == 0)
+        #expect(r.habits.isEmpty)
+    }
+
+    @Test func tasksCanBeAddedChangedAndFinished() throws {
+        let r = try repo()
+        let added = run(r, "add-task", "Pay the rent", "--due", "2026-12-01", "--important")
+        #expect(added.status == 0)
+        #expect(added.output.contains("\"ok\" : true"))
+        let t = try #require(r.tasks.first)
+        #expect(t.due == "2026-12-01" && t.important && !t.urgent)
+        #expect(run(r, "edit-task", "rent", "--urgent", "yes", "--important", "no", "--due", "none").status == 0)
+        let e = try #require(r.tasks.first)
+        #expect(e.urgent && !e.important && e.due == nil)
+        #expect(run(r, "done-task", "Pay the rent").status == 0)
+        #expect(r.tasks.first?.done == true)
+        #expect(run(r, "reopen-task", "Pay the rent").status == 0)
+        #expect(r.tasks.first?.done == false)
+        #expect(run(r, "delete-task", t.id).status == 0)  // by id
+        #expect(r.tasks.isEmpty)
+    }
+
+    @Test func reflectCommands() throws {
+        let r = try repo()
+        #expect(run(r, "add-scorecard", "Check my phone", "--rating", "bad").status == 0)
+        #expect(r.scorecard.first?.rating == "-")
+        #expect(run(r, "review", "went-well", "Read every night").status == 0)
+        #expect(r.review(r.today).answers["wentWell"] == "Read every night")
+    }
+
+    @Test func problemsSayWhyAndChangeNothing() throws {
+        let r = try repo()
+        r.createHabit(["name": "Read"])
+        r.createHabit(["name": "Read the news"])
+        let ambiguous = run(r, "check", "rea")
+        #expect(ambiguous.status == 1)
+        #expect(ambiguous.error.contains("matches more than one habit"))
+        #expect(run(r, "check", "Read").status == 0)  // an exact name wins
+        #expect(run(r, "check", "Walk").error.contains("There's no habit called “Walk”"))
+        #expect(run(r, "check", "Read", "--day", "2026-02-31").status == 2)
+        #expect(run(r, "add-task", "Pay", "--sometime").status == 2)  // unknown option
+        #expect(run(r, "nope").status == 2)
+        #expect(r.tasks.isEmpty)
+    }
+
+    /// The app and a command share one database file, as on a real Mac.
+    @Test func theAppPicksUpACommandsChanges() throws {
+        let path = FileManager.default.temporaryDirectory.appending(path: "cli-\(UUID().uuidString).sqlite").path
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        let app = try LocalStore(path: path)
+        let appRepo = Repo(store: app)
+        let read = appRepo.createHabit(["name": "Read"])
+
+        let tool = try LocalStore(path: path, separateDevice: true)
+        #expect(tool.nodeId != app.nodeId)
+        #expect(Commands.run(["check", "Read"], repo: Repo(store: tool)).status == 0)
+
+        var synced = false
+        app.onLocalWrite = { synced = true }
+        #expect(app.reloadIfChangedElsewhere())
+        #expect(appRepo.isDone(read, appRepo.today))
+        #expect(synced)  // its edit is in the outbox, so sync is nudged
+        #expect(!app.reloadIfChangedElsewhere())  // nothing new
+        #expect(app.pendingCount > 1)  // the app's own edit and the command's
+    }
+}
