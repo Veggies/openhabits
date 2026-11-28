@@ -70,6 +70,9 @@ public final class LocalStore {
 
     /// Reads every field from the database into memory.
     private func load() throws {
+        // Noted first, so a change that lands while this reads is picked up
+        // next time rather than taken as already seen.
+        let version = currentDataVersion()
         var latest = clock
         var loaded: [String: [String: Fields]] = [:]
         var stamps: [String: HLC] = [:]
@@ -84,7 +87,7 @@ public final class LocalStore {
         tables = loaded
         hlcs = stamps
         clock = latest
-        dataVersion = currentDataVersion()
+        dataVersion = version
     }
 
     /// SQLite's count of changes made by other connections to the file.

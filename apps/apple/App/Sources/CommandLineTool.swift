@@ -17,6 +17,10 @@ enum CommandLineTool {
             print(Commands.help, terminator: "")
             return 0
         }
+        guard Commands.names.contains(command) else {
+            fail("“\(command)” isn't an OpenHabits command.\n\n\(Commands.help)")
+            return 2
+        }
         return MainActor.assumeIsolated { runOnData(args) }
     }
 

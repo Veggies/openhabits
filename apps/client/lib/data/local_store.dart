@@ -47,6 +47,9 @@ class LocalStore extends ChangeNotifier {
 
   /// Reads every field from the database into memory.
   void _load() {
+    // Noted first, so a change that lands while this reads is picked up
+    // next time rather than taken as already seen.
+    final version = _currentDataVersion();
     _tables.clear();
     _hlcs.clear();
     var clock = _clock;
@@ -62,7 +65,7 @@ class LocalStore extends ChangeNotifier {
       clock = clock.receive(hlc, DateTime.now().millisecondsSinceEpoch);
     }
     _clock = clock;
-    _dataVersion = _currentDataVersion();
+    _dataVersion = version;
   }
 
   /// SQLite's count of changes made by other connections to the file.

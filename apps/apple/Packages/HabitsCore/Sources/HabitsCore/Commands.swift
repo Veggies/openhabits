@@ -59,6 +59,12 @@ public enum Commands {
 
         """
 
+    /// Every command that uses your data (everything but help).
+    public static let names: Set<String> = [
+        "summary", "check", "uncheck", "day-off", "add-habit", "edit-habit", "archive-habit",
+        "add-task", "edit-task", "done-task", "reopen-task", "delete-task", "add-scorecard", "review",
+    ]
+
     public struct Outcome: Sendable {
         public let status: Int32
         public let output: String
@@ -215,11 +221,17 @@ public enum Commands {
     }
 
     /// A task (open or finished) by id, exact title, or a title containing
-    /// `text`. Open tasks win over finished ones with the same title.
+    /// `text`. An id or exact title always wins over a partial match, and
+    /// when finished and open tasks share a title, the open one wins.
     @MainActor
     static func task(_ text: String, _ repo: Repo) throws -> TaskItem {
         let all = repo.tasks
-        if let t = try? pick(text, all.filter { !$0.done }, name: \.title, id: \.id, kind: "task") { return t }
+        if let byId = all.first(where: { $0.id == text }) { return byId }
+        let exact = all.filter { $0.title.lowercased() == text.lowercased() }
+        let open = exact.filter { !$0.done }
+        if open.count == 1 { return open[0] }
+        if open.isEmpty && exact.count == 1 { return exact[0] }
+        if !exact.isEmpty { return try pick(text, open.isEmpty ? exact : open, name: \.title, id: \.id, kind: "task") }
         return try pick(text, all, name: \.title, id: \.id, kind: "task")
     }
 
@@ -347,8 +359,9 @@ public enum Commands {
         mutating func time() throws -> JSONValue? {
             guard let text = value("--time") else { return nil }
             if text == "none" { return "" }
-            let parts = text.split(separator: ":").compactMap { Int($0) }
-            guard parts.count == 2, (0..<24).contains(parts[0]), (0..<60).contains(parts[1]) else {
+            let pieces = text.split(separator: ":", omittingEmptySubsequences: false)
+            let parts = pieces.compactMap { Int($0) }
+            guard pieces.count == 2, parts.count == 2, (0..<24).contains(parts[0]), (0..<60).contains(parts[1]) else {
                 throw Problem("“\(text)” isn't a time. Use 24-hour time like 07:30 or 21:00, or none.", usage: true)
             }
             return .string(String(format: "%02d:%02d", parts[0], parts[1]))

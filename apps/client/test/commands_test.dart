@@ -134,4 +134,13 @@ void main() {
     expect(app.reloadIfChangedElsewhere(), isFalse);
     expect(app.pendingCount, greaterThan(1));
   });
+
+  test('an exact task title wins over a partial one', () {
+    final r = repo();
+    final paid = r.addTask('Pay rent');
+    r.setTaskDone(paid, true);
+    final soon = r.addTask('Pay rent soon');
+    expect(run(r, ['delete-task', 'Pay rent']).status, 0);
+    expect(r.tasks.map((t) => t.id), [soon]);
+  });
 }

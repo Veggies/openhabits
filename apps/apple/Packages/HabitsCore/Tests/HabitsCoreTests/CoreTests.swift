@@ -574,3 +574,21 @@ func daysOffCases() throws -> [JSONValue] { try fixture("days_off.json")["cases"
         #expect(app.pendingCount > 1)  // the app's own edit and the command's
     }
 }
+
+@MainActor @Suite struct CommandsReviewFixes {
+    @Test func anExactTaskTitleWinsOverAPartialOne() throws {
+        let r = Repo(store: try LocalStore())
+        let paid = r.addTask(title: "Pay rent")
+        r.setTaskDone(paid, true)
+        let soon = r.addTask(title: "Pay rent soon")
+        #expect(Commands.run(["delete-task", "Pay rent"], repo: r).status == 0)
+        #expect(r.tasks.map(\.id) == [soon])
+    }
+
+    @Test func aGarbledTimeIsRejected() throws {
+        let r = Repo(store: try LocalStore())
+        #expect(Commands.run(["add-habit", "Read", "--time", "9:x:05"], repo: r).status == 2)
+        #expect(Commands.run(["add-habit", "Read", "--time", "9:05"], repo: r).status == 0)
+        #expect(r.habits.first?.plan.time == "09:05")
+    }
+}

@@ -320,21 +320,30 @@ Object? sortKeys(Object? v) => switch (v) {
 Habit _habit(String text, Repo repo) =>
     _pick(text, repo.habits, (h) => h.name, (h) => h.id, 'habit');
 
-/// A task by id, exact title, or a title containing [text]. Open tasks win
-/// over finished ones with the same title.
+/// A task by id, exact title, or a title containing [text]. An id or exact
+/// title always wins over a partial match, and when finished and open tasks
+/// share a title, the open one wins.
 TaskItem _task(String text, Repo repo) {
   final all = repo.tasks;
-  try {
+  for (final t in all) {
+    if (t.id == text) return t;
+  }
+  final exact = all
+      .where((t) => t.title.toLowerCase() == text.toLowerCase())
+      .toList();
+  final open = exact.where((t) => !t.done).toList();
+  if (open.length == 1) return open.single;
+  if (open.isEmpty && exact.length == 1) return exact.single;
+  if (exact.isNotEmpty) {
     return _pick(
       text,
-      all.where((t) => !t.done).toList(),
+      open.isEmpty ? exact : open,
       (t) => t.title,
       (t) => t.id,
       'task',
     );
-  } on _Problem {
-    return _pick(text, all, (t) => t.title, (t) => t.id, 'task');
   }
+  return _pick(text, all, (t) => t.title, (t) => t.id, 'task');
 }
 
 T _pick<T>(
