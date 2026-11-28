@@ -4,8 +4,8 @@
 # For a new version, run tool/release_mac.sh --upload and update version
 # and sha256 here and in the tap.
 cask "openhabits" do
-  version "0.1.2"
-  sha256 "27a5ba009f8c4b3a7701c5774d12836981bdc27110b1e85e33e52b6bebd8fc6c"
+  version "0.2.0"
+  sha256 "044cbd9b5ec530477c297257b25f52c5f714fdec8ed94f7ffdf7ee3712ab44b3"
 
   url "https://github.com/Veggies/openhabits/releases/download/v#{version}/OpenHabits-#{version}-macOS.zip"
   name "OpenHabits"
@@ -20,6 +20,8 @@ cask "openhabits" do
   depends_on macos: :tahoe
 
   app "OpenHabits.app"
+  # `openhabits summary` and the other commands, for scripts and agents.
+  binary "#{appdir}/OpenHabits.app/Contents/MacOS/OpenHabits", target: "openhabits"
 
   zap trash: "~/Library/Containers/com.ryanruddock.openhabits"
 end
