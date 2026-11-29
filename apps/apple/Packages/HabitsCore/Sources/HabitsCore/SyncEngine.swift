@@ -32,6 +32,36 @@ public struct SyncError: LocalizedError, Sendable {
     public let message: String
     public init(_ message: String) { self.message = message }
     public var errorDescription: String? { message }
+
+    /// This device's own server answered, but doesn't know the request:
+    /// it's older than the app.
+    public static let serverNeedsUpdate = SyncError(
+        "Your server needs an update for this. Update OpenHabits on your server, then try again.")
+}
+
+/// The MCP server's settings, as the app shows them.
+public struct McpSettings: Sendable, Equatable {
+    public var enabled: Bool
+    /// Only the server's owner can turn it on or off.
+    public var canChange: Bool
+    /// The address to give AI tools away from home, if the server has one
+    /// with a real certificate.
+    public var remoteUrl: String?
+}
+
+/// An API key for an AI tool, without the key itself, which the server
+/// never shows again after it's made.
+public struct ApiKey: Identifiable, Sendable, Equatable, Decodable {
+    public let id: String
+    public let name: String
+    /// "read" or "write" (which includes reading).
+    public let access: String
+    public let lastFour: String
+    public let createdAt: String
+    public let lastUsed: String?
+    public let expiresAt: String?
+
+    public var canWrite: Bool { access == "write" }
 }
 
 /// The server uses its own certificate and this device doesn't trust it
@@ -334,6 +364,44 @@ public final class SyncEngine {
         return (b["url"]?.string ?? "", b["anywhere"]?.bool == true)
     }
 
+    // MARK: MCP
+
+    /// The MCP address on the home network: this device's server address.
+    public var mcpHomeUrl: String? { serverUrl.map { $0 + "/mcp" } }
+
+    public func mcpSettings() async throws -> McpSettings {
+        Self.mcp(try await send("GET", "/mcp-settings"))
+    }
+
+    /// Turns the MCP server on or off. Only the owner can.
+    public func setMcpEnabled(_ on: Bool) async throws -> McpSettings {
+        Self.mcp(try await send("PUT", "/admin/mcp", body: ["enabled": .bool(on)]))
+    }
+
+    private static func mcp(_ b: Fields) -> McpSettings {
+        McpSettings(enabled: b["enabled"]?.bool == true, canChange: b["canChange"]?.bool == true,
+            remoteUrl: b["remoteUrl"]?.string)
+    }
+
+    public func apiKeys() async throws -> [ApiKey] {
+        let b = try await send("GET", "/api-keys")
+        return (b["keys"]?.array ?? []).compactMap { try? JSONDecoder().decode(ApiKey.self, from: Data($0.encoded().utf8)) }
+    }
+
+    /// Makes an API key. Returns the key itself, which can't be shown again.
+    public func createApiKey(name: String, canWrite: Bool, expiresInDays: Int?) async throws
+        -> (key: String, info: ApiKey)
+    {
+        let b = try await post("/api-keys", [
+            "name": .string(name), "access": .string(canWrite ? "write" : "read"),
+            "expiresInDays": expiresInDays.map { .int($0) } ?? .null,
+        ])
+        let info = try JSONDecoder().decode(ApiKey.self, from: Data(JSONValue.object(b).encoded().utf8))
+        return (b["key"]?.string ?? "", info)
+    }
+
+    public func revokeApiKey(_ id: String) async throws { _ = try await send("DELETE", "/api-keys/\(id)") }
+
     public func people() async throws -> [Account] {
         let b = try await send("GET", "/users")
         return (b["users"]?.array ?? []).compactMap {
@@ -477,6 +545,13 @@ public final class SyncEngine {
                 if answeredBy != nil { otherServerAt = origin }
                 throw Unreachable()
             }
+        }
+        // This server, verified above, doesn't know the request: it's
+        // older than the app.
+        if code == 404, auth, store.meta("serverId") != nil,
+            (try? JSONDecoder().decode(Fields.self, from: data)) == nil
+        {
+            throw SyncError.serverNeedsUpdate
         }
         // Every answer from the server is JSON. Anything else came from
         // something else at this address (a hotel sign-in page, a proxy's
