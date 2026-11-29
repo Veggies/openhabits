@@ -26,12 +26,10 @@ class Reminders extends ChangeNotifier {
 
   Reminders(this.repo);
 
-  /// Android and Windows can schedule reminders. (The Apple apps have their
-  /// own; Linux can only show a notification while the app is open.)
+  /// Windows can schedule reminders. (The Apple apps have their own; Linux
+  /// can only show a notification while the app is open.)
   static bool get supported =>
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.windows);
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
   bool get habitTimes => repo.store.meta('remindHabitTimes') == '1';
   bool get checkIn => repo.store.meta('remindCheckIn') == '1';
@@ -51,7 +49,6 @@ class Reminders extends ChangeNotifier {
     }
     await _plugin.initialize(
       settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@drawable/ic_notification'),
         windows: WindowsInitializationSettings(
           appName: 'OpenHabits',
           appUserModelId: 'OpenHabits.App',
@@ -85,15 +82,6 @@ class Reminders extends ChangeNotifier {
   Future<void> _set(String key, bool on) async {
     repo.store.setMeta(key, on ? '1' : null);
     notifyListeners();
-    if (on) {
-      final granted = await _plugin
-          .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin
-          >()
-          ?.requestNotificationsPermission();
-      denied = granted == false;
-      notifyListeners();
-    }
     refreshSoon();
   }
 
@@ -171,7 +159,7 @@ class Reminders extends ChangeNotifier {
       }
     }
     requests.sort((a, b) => a.at.compareTo(b.at));
-    for (final (:at, :id, :title, :body, :payload, :isHabit) in requests.take(
+    for (final (:at, :id, :title, :body, :payload, isHabit: _) in requests.take(
       60,
     )) {
       await _plugin.zonedSchedule(
@@ -180,27 +168,9 @@ class Reminders extends ChangeNotifier {
         title: title,
         body: body,
         payload: payload,
+        // Required by the plugin on every platform; only Android reads it.
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        notificationDetails: NotificationDetails(
-          android: AndroidNotificationDetails(
-            isHabit ? 'habits' : 'checkin',
-            isHabit ? 'Habit reminders' : 'Daily check-in',
-            channelDescription: isHabit
-                ? "At each habit's set time"
-                : "A daily reminder of what's left to do",
-            importance: Importance.high,
-            priority: Priority.high,
-            actions: isHabit
-                ? const [
-                    AndroidNotificationAction(
-                      'done',
-                      'Mark as done',
-                      showsUserInterface: true,
-                    ),
-                  ]
-                : null,
-          ),
-        ),
+        notificationDetails: const NotificationDetails(),
       );
     }
   }

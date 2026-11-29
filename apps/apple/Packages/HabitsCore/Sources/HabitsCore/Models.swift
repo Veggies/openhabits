@@ -1,6 +1,6 @@
 import Foundation
 
-/// Table names shared with the server and the Android app.
+/// Table names shared with the server and the Flutter app.
 public enum Tables {
     public static let habits = "habits"
     public static let habitChecks = "habit_checks"

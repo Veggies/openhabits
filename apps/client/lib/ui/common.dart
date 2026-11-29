@@ -99,9 +99,8 @@ class AppNav extends ChangeNotifier {
   }
 }
 
-/// Accent colours to choose from. "System" follows the device: the
-/// wallpaper colours on Android (Material You), the accent colour on
-/// Windows, and blue elsewhere.
+/// Accent colours to choose from. "System" follows the device: the accent
+/// colour on Windows, and blue elsewhere.
 const accentChoices = <(String, String, Color)>[
   ('blue', 'Blue', Color(0xFF007AFF)),
   ('purple', 'Purple', Color(0xFFAF52DE)),
