@@ -566,7 +566,7 @@ struct TaskEditor: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Task", text: $draft.title, prompt: Text("Renew the passport"))
+                    HintField("Task, e.g. Renew the passport", text: $draft.title)
                 }
                 Section {
                     Toggle("Due date", isOn: $draft.hasDue.animation())
