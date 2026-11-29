@@ -22,14 +22,14 @@ void main() {
       store.write(
         row['table'] as String,
         row['id'] as String,
-        (row['fields'] as Map).cast<String, Object?>(),
+        (storedTimes(row['fields']) as Map).cast<String, Object?>(),
       );
     }
     // Through JSON and back, as `openhabits summary` prints it.
     final got = jsonDecode(
       jsonEncode(summary(Repo(store, clock: () => now))),
     ) as Map<String, Object?>..remove('generatedAt');
-    expect(got, f['summary']);
+    expect(got, storedTimes(f['summary']));
   });
 
   test('only a plain word is a command', () async {
@@ -54,4 +54,23 @@ void main() {
       '{"a":[{"c":2,"d":1}],"b":1}',
     );
   });
+}
+
+/// summary.json writes times as local wall-clock times ("2026-11-28T15:00"
+/// without a Z), so it means the same in every time zone. Stored times are
+/// UTC, so this turns each one into UTC, keeping its fractional seconds as
+/// written. Matches `storedTimes` in CoreTests.swift.
+Object? storedTimes(Object? value) => switch (value) {
+  final String s when _wallClock.hasMatch(s) => _toUtc(s),
+  final Map m => {for (final e in m.entries) e.key: storedTimes(e.value)},
+  final List l => [for (final v in l) storedTimes(v)],
+  _ => value,
+};
+
+final _wallClock = RegExp(r'^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d+)?$');
+
+String _toUtc(String s) {
+  final m = _wallClock.firstMatch(s)!;
+  final utc = DateTime.parse(m[1]!).toUtc().toIso8601String();
+  return '${utc.substring(0, 19)}${m[2] ?? ''}Z';
 }
