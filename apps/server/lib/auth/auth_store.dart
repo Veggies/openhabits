@@ -104,6 +104,22 @@ class AuthStore {
         user_id TEXT PRIMARY KEY,
         token TEXT NOT NULL UNIQUE
       );
+      -- Keys for AI tools connecting over MCP. Like sessions, only the
+      -- hash is kept. They only work for /mcp, never for syncing.
+      CREATE TABLE IF NOT EXISTS api_keys (
+        id TEXT PRIMARY KEY,
+        key_hash TEXT NOT NULL UNIQUE,
+        user_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        access TEXT NOT NULL,
+        last_four TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        last_used TEXT,
+        expires_at TEXT,
+        -- The time zone of the device it was made on (an IANA name), so
+        -- "today" is that person's today, not the server's.
+        time_zone TEXT
+      );
     ''');
   }
 
@@ -181,6 +197,7 @@ class AuthStore {
     if (user.isOwner) throw const AuthException("The owner can't be removed.");
     _db.execute('DELETE FROM sessions WHERE user_id = ?', [id]);
     _db.execute('DELETE FROM calendar_links WHERE user_id = ?', [id]);
+    _db.execute('DELETE FROM api_keys WHERE user_id = ?', [id]);
     _db.execute('DELETE FROM users WHERE id = ?', [id]);
     _sync.deleteUserData(id);
   }
@@ -375,6 +392,114 @@ class AuthStore {
         'current': current != null && r['token_hash'] == _sha(current),
       },
   ];
+
+  // ---- API keys, for MCP ----
+
+  /// Makes an API key for [userId]. [access] is `read` or `write` (which
+  /// includes reading). Returns the key, which is only ever shown once, and
+  /// its details.
+  ({String key, Map<String, Object?> info}) createApiKey(
+    String userId, {
+    required String name,
+    required String access,
+    Duration? expiresIn,
+    String? timeZone,
+  }) {
+    final label = name.trim();
+    if (label.isEmpty) throw const AuthException('Give the key a name.');
+    if (label.length > 60) {
+      throw const AuthException('Keep the name under 60 characters.');
+    }
+    if (access != 'read' && access != 'write') {
+      throw const AuthException('Access must be "read" or "write".');
+    }
+    final key = 'oh_${_token(32)}';
+    final id = _token(9);
+    final now = _clock().toUtc();
+    _db.execute(
+      'INSERT INTO api_keys (id, key_hash, user_id, name, access, last_four, '
+      'created_at, expires_at, time_zone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [
+        id,
+        _sha(key),
+        userId,
+        label,
+        access,
+        key.substring(key.length - 4),
+        now.toIso8601String(),
+        expiresIn == null ? null : now.add(expiresIn).toIso8601String(),
+        timeZone,
+      ],
+    );
+    return (
+      key: key,
+      info: apiKeysFor(userId).firstWhere((k) => k['id'] == id),
+    );
+  }
+
+  /// [userId]'s API keys, newest first, without the keys themselves.
+  List<Map<String, Object?>> apiKeysFor(String userId) => [
+    for (final r in _db.select(
+      'SELECT id, name, access, last_four, created_at, last_used, expires_at, '
+      'time_zone FROM api_keys WHERE user_id = ? ORDER BY created_at DESC',
+      [userId],
+    ))
+      {
+        'id': r['id'],
+        'name': r['name'],
+        'access': r['access'],
+        'lastFour': r['last_four'],
+        'createdAt': r['created_at'],
+        'lastUsed': r['last_used'],
+        'expiresAt': r['expires_at'],
+        'timeZone': r['time_zone'],
+      },
+  ];
+
+  /// Revokes one of [userId]'s keys. Returns whether there was one.
+  bool revokeApiKey(String userId, String id) {
+    final before = _db.select(
+      'SELECT 1 FROM api_keys WHERE user_id = ? AND id = ?',
+      [userId, id],
+    );
+    _db.execute('DELETE FROM api_keys WHERE user_id = ? AND id = ?', [
+      userId,
+      id,
+    ]);
+    return before.isNotEmpty;
+  }
+
+  /// Who an API key belongs to and what it may do, or null if it isn't
+  /// valid (unknown, revoked or expired). Notes when it was last used, at
+  /// most once a minute.
+  ({User user, bool canWrite, String? timeZone})? userForApiKey(String key) {
+    final rows = _db.select(
+      'SELECT id, user_id, access, last_used, expires_at, time_zone '
+      'FROM api_keys '
+      'WHERE key_hash = ?',
+      [_sha(key)],
+    );
+    if (rows.isEmpty) return null;
+    final r = rows.first;
+    final now = _clock().toUtc();
+    final expires = r['expires_at'] as String?;
+    if (expires != null && !now.isBefore(DateTime.parse(expires))) return null;
+    final user = userById(r['user_id'] as String);
+    if (user == null) return null;
+    final last = r['last_used'] as String?;
+    if (last == null ||
+        now.difference(DateTime.parse(last)) > const Duration(minutes: 1)) {
+      _db.execute('UPDATE api_keys SET last_used = ? WHERE id = ?', [
+        now.toIso8601String(),
+        r['id'],
+      ]);
+    }
+    return (
+      user: user,
+      canWrite: r['access'] == 'write',
+      timeZone: r['time_zone'] as String?,
+    );
+  }
 
   /// A one-time code that signs a new device in as [userId]: shown as a QR
   /// code or typed, and also used to finish OIDC sign-in.

@@ -221,6 +221,65 @@ void main() {
     expect(replaced.url, isNot(link.url));
   });
 
+  test(
+    'the owner turns on the MCP server, and anyone makes their own keys',
+    () async {
+      final settings = SettingsStore(serverStore.db);
+      phone.handler = buildHandler(
+        serverStore,
+        auth,
+        serverId: 'home-server',
+        settings: settings,
+      );
+      final off = await phone.sync.mcpSettings();
+      expect((off.enabled, off.canChange, off.remoteUrl), (false, true, null));
+      expect((await phone.sync.setMcpEnabled(true)).enabled, true);
+      expect(phone.sync.mcpHomeUrl, '$server/mcp');
+
+      final made = await phone.sync.createApiKey(
+        name: 'Gemini CLI',
+        canWrite: true,
+        expiresInDays: 30,
+      );
+      expect(made.key, startsWith('oh_'));
+      expect(made.info.lastFour, made.key.substring(made.key.length - 4));
+      expect(made.info.canWrite, true);
+      expect(made.info.expiresAt, isNotNull);
+      // The key carries this device's time zone, for the person's "today".
+      expect(
+        auth.apiKeysFor(auth.userByName('ryan')!.id).single['timeZone'],
+        await localTimeZoneName(),
+      );
+      final keys = await phone.sync.apiKeys();
+      expect(keys.map((k) => k.name), ['Gemini CLI']);
+      await phone.sync.revokeApiKey(keys.single.id);
+      expect(await phone.sync.apiKeys(), isEmpty);
+    },
+  );
+
+  test("an older server says it needs an update, not that it can't be "
+      'reached', () async {
+    phone.handler = (request) async {
+      if (request.url.path == 'mcp-settings') {
+        return shelf.Response.notFound(
+          'Route not found',
+          headers: {'x-openhabits-server': 'home-server'},
+        );
+      }
+      return handler(request);
+    };
+    await expectLater(
+      phone.sync.mcpSettings(),
+      throwsA(
+        isA<SyncException>().having(
+          (e) => e.message,
+          'message',
+          contains('needs an update'),
+        ),
+      ),
+    );
+  });
+
   test('preferences such as the first day of the week follow you', () async {
     phone.repo.setPrefs({'weekStart': DateTime.monday}); // not the default
     await phone.sync.syncNow();

@@ -68,6 +68,47 @@ struct WithAServer {
         await mac.signOut()
     }
 
+    /// The owner turns on the MCP server and makes a key; an AI tool checks a
+    /// habit in with it, and the check-in syncs back to the device.
+    @Test func anAIToolChecksInThroughMCP() async throws {
+        let (repo, phone) = try device("Test iPhone")
+        _ = try await phone.signIn(url: url, username: username, password: password)
+        let on = try await phone.setMcpEnabled(true)
+        #expect(on.enabled && on.canChange)
+
+        let name = "MCP test \(UUID().uuidString.prefix(6))"
+        let id = repo.createHabit(["name": .string(name)])
+        await phone.syncNow()
+
+        let made = try await phone.createApiKey(name: "Swift test", canWrite: true, expiresInDays: 30)
+        #expect(made.key.hasPrefix("oh_"))
+        #expect(made.info.canWrite && made.info.lastFour == String(made.key.suffix(4)))
+        #expect(try await phone.apiKeys().contains { $0.id == made.info.id })
+
+        func mcp(_ key: String, _ body: String) async throws -> (Int, [String: Any]) {
+            var r = URLRequest(url: URL(string: try #require(phone.mcpHomeUrl))!)
+            r.httpMethod = "POST"
+            r.setValue("application/json", forHTTPHeaderField: "content-type")
+            r.setValue("Bearer \(key)", forHTTPHeaderField: "authorization")
+            r.httpBody = Data(body.utf8)
+            let (data, response) = try await URLSession.shared.data(for: r)
+            let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+            return ((response as? HTTPURLResponse)?.statusCode ?? 0, json)
+        }
+        let (status, answer) = try await mcp(made.key, """
+            {"jsonrpc":"2.0","id":1,"method":"tools/call",
+             "params":{"name":"check_in","arguments":{"habit":"\(id)","status":"done"}}}
+            """)
+        #expect(status == 200)
+        #expect((answer["result"] as? [String: Any])?["isError"] as? Bool == false, "\(answer)")
+        await phone.syncNow()
+        #expect(repo.isDone(id, repo.today))
+
+        try await phone.revokeApiKey(made.info.id)
+        #expect(try await mcp(made.key, #"{"jsonrpc":"2.0","id":2,"method":"ping"}"#).0 == 401)
+        _ = try await phone.setMcpEnabled(false)
+    }
+
     @Test func wrongPasswordExplainsItself() async throws {
         let (_, engine) = try device("Test")
         await #expect(throws: SyncError.self) {

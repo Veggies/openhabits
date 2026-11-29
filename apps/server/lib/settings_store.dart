@@ -98,4 +98,9 @@ class SettingsStore {
   set lastRemoteUrl(String? v) => set('lastRemoteUrl', v);
 
   String get serverName => get('serverName') as String? ?? 'OpenHabits';
+
+  /// Whether AI tools can connect over MCP at /mcp. Off until the owner
+  /// turns it on.
+  bool get mcpEnabled => get('mcpEnabled') == true;
+  set mcpEnabled(bool v) => set('mcpEnabled', v ? true : null);
 }

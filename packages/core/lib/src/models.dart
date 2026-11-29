@@ -252,7 +252,7 @@ class Habit {
   static String checkId(String habitId, DateTime day) =>
       '$habitId@${dateKey(day)}';
 
-  DateTime get _startDay => dateOnly(createdAt.toLocal());
+  DateTime get _startDay => dateOnly(toPersonLocal(createdAt));
 
   /// Scheduled days completed in a row, ending today. If today isn't done
   /// yet the streak still counts up to yesterday, so it doesn't reset in the
@@ -403,7 +403,7 @@ class FocusSession {
 
   FocusSession.fromFields(this.id, Fields f)
     : habitId = f['habitId'] as String?,
-      start = _dateTime(f['start'])?.toLocal() ?? DateTime(2000),
+      start = _local(_dateTime(f['start'])) ?? DateTime(2000),
       minutes = f['minutes'] as int? ?? 0,
       deleted = _deleted(f);
 }
@@ -451,7 +451,7 @@ class RewardSpend {
       name = _text(f['name']),
       cost = _cost(f['cost']),
       day = _text(f['day']),
-      at = _dateTime(f['at'])?.toLocal() ?? DateTime(2000),
+      at = _local(_dateTime(f['at'])) ?? DateTime(2000),
       deleted = _deleted(f);
 }
 
@@ -496,8 +496,8 @@ class TaskItem {
       important = f['important'] == true,
       urgent = f['urgent'] == true,
       done = f['done'] == true,
-      doneAt = _dateTime(f['doneAt'])?.toLocal(),
-      created = _dateTime(f['created'])?.toLocal() ?? DateTime(2000),
+      doneAt = _local(_dateTime(f['doneAt'])),
+      created = _local(_dateTime(f['created'])) ?? DateTime(2000),
       deleted = _deleted(f);
 
   /// Whole days from [today] until it's due: 0 today, 1 tomorrow, below 0
@@ -575,3 +575,5 @@ enum TaskQuadrant {
 TaskQuadrant taskQuadrant(TaskItem t) => t.important
     ? (t.urgent ? TaskQuadrant.doNow : TaskQuadrant.plan)
     : (t.urgent ? TaskQuadrant.keepQuick : TaskQuadrant.later);
+
+DateTime? _local(DateTime? d) => d == null ? null : toPersonLocal(d);

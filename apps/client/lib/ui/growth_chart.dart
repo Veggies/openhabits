@@ -249,41 +249,13 @@ String _describe(Habit h, DateTime week, _Week w, DateTime today) {
                 'From: ${change.from}\nTo: ${change.to}'}';
 }
 
-/// How well a habit is going over the last four weeks.
-enum StrengthLevel {
-  justStarted('Just started'),
-  strong('Going strong'),
-  gettingThere('Getting there'),
-  struggling('Struggling');
-
-  final String label;
-  const StrengthLevel(this.label);
-
+/// How a strength level shows on screen.
+extension StrengthLevelLook on StrengthLevel {
   Color color(ThemeData theme) => switch (this) {
-    strong => Colors.green.shade700,
-    struggling => theme.colorScheme.error,
+    StrengthLevel.strong => Colors.green.shade700,
+    StrengthLevel.struggling => theme.colorScheme.error,
     _ => theme.colorScheme.outline,
   };
-}
-
-/// Days done (or clear) out of days due over the last four weeks, and what
-/// that means. The thresholds match the size check-ins (80% is "most days").
-/// A habit less than a week old has "just started": too soon to judge.
-({int done, int scheduled, StrengthLevel level}) habitStrength(
-  Repo repo,
-  Habit h,
-) {
-  final today = dateOnly(repo.clock());
-  final (:done, :scheduled) = repo.record(h, today, 28);
-  final level =
-      scheduled == 0 || daysBetween(dateOnly(h.createdAt.toLocal()), today) < 7
-      ? StrengthLevel.justStarted
-      : done >= Repo.growDaysNeeded(scheduled)
-      ? StrengthLevel.strong
-      : done * 2 >= scheduled
-      ? StrengthLevel.gettingThere
-      : StrengthLevel.struggling;
-  return (done: done, scheduled: scheduled, level: level);
 }
 
 class _WeekGrid extends StatefulWidget {

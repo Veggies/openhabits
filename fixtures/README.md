@@ -10,7 +10,7 @@ answers. If one of them changes how it works, its tests fail here first.
 | `days_off.json` | Streaks, "never miss twice" and completion when a habit has days off (the `off` field on a day's check-in). | `packages/core/test/habit_test.dart`, `HabitsCoreTests/CoreTests.swift` |
 | `rewards.json` | Reading rewards and their prices, and the tomatoes left to spend today. | `packages/core/test/habit_test.dart`, `HabitsCoreTests/CoreTests.swift` |
 | `tasks.json` | Reading tasks, and where each one goes: its place in the Tasks list, how its due date reads and its box in the matrix. | `packages/core/test/habit_test.dart`, `HabitsCoreTests/CoreTests.swift` |
-| `summary.json` | What `openhabits summary` prints for a set of stored rows. Both apps must print the same, apart from `generatedAt`. | `HabitsCoreTests/CoreTests.swift`, `apps/client/test/summary_test.dart` |
+| `summary.json` | What `openhabits summary` prints for a set of stored rows. Both apps must print the same, apart from `generatedAt`. | `HabitsCoreTests/CoreTests.swift`, `apps/client/test/summary_test.dart`, `packages/core/test/summary_test.dart` (the summary the server's MCP `get_summary` gives) |
 | `directory_record.json` | One address update signed by the server's real signing code, with a test-only key. | `apps/server/test/directory_test.dart`, `services/directory/test/directory.test.js`, `apps/client/test/trust_test.dart`, `HabitsCoreTests/SyncEngineTests.swift` |
 
 ## Changing them

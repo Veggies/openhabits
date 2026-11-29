@@ -8,6 +8,7 @@ import '../data/sync_engine.dart';
 import 'common.dart';
 import 'sync_status.dart';
 import 'connect.dart';
+import 'mcp_page.dart';
 import 'onboarding.dart';
 
 class SettingsPage extends StatefulWidget {
@@ -131,6 +132,23 @@ class _SettingsPageState extends State<SettingsPage> {
               ],
               section('Reminders'),
               const _RemindersCard(),
+              section('AI tools'),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.hub_outlined),
+                  title: const Text('MCP server'),
+                  subtitle: Text(
+                    signedIn
+                        ? 'Let AI tools like Gemini CLI or Claude Code read and update your habits.'
+                        : 'Connect to your server first, above.',
+                  ),
+                  enabled: signedIn,
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const McpPage()),
+                  ),
+                ),
+              ),
               section('Habits'),
               Card(
                 child: Column(

@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:core/core.dart';
 
 import 'data/repo.dart';
-import 'data/summary.dart';
 
 /// The `openhabits` commands, for scripts and AI agents: `summary` to look
 /// over everything, and commands that check in, plan habits and manage

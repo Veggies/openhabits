@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:client/cli.dart';
 import 'package:client/data/local_store.dart';
 import 'package:client/data/repo.dart';
-import 'package:client/data/summary.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 

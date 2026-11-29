@@ -78,6 +78,23 @@ struct SettingsView: View {
                 Text("Habits")
             }
 
+            Section {
+                NavigationLink {
+                    McpServerView()
+                } label: {
+                    Label {
+                        Text("MCP Server")
+                        Text(signedIn ? "Let AI tools like Gemini CLI or Claude Code read and update your habits."
+                            : "Connect to your server first, above.")
+                    } icon: {
+                        Image(systemName: "point.3.connected.trianglepath.dotted")
+                    }
+                }
+                .disabled(!signedIn)
+            } header: {
+                Text("AI Tools")
+            }
+
             RemindersSection()
 
             Section {
