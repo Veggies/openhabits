@@ -6,6 +6,8 @@ import 'package:core/core.dart';
 import 'package:core/repo.dart' show Repo;
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
+import 'package:timezone/data/latest.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
 
 import 'auth/auth_store.dart';
 import 'auth/oidc.dart';
@@ -61,6 +63,9 @@ Handler buildHandler(
   /// Called after settings change, so the server can rebuild what depends
   /// on them.
   void Function()? onSettingsChanged,
+
+  /// The time, for MCP tools (tests set it).
+  DateTime Function() now = DateTime.now,
 }) {
   OidcProvider? sso() => currentOidc != null ? currentOidc() : oidc;
 
@@ -579,6 +584,7 @@ Handler buildHandler(
         name: b['name'] as String? ?? '',
         access: b['access'] as String? ?? '',
         expiresIn: days == null ? null : Duration(days: days as int),
+        timeZone: _knownZone(b['timeZone']),
       );
       return _json({'key': made.key, ...made.info});
     })
@@ -626,7 +632,18 @@ Handler buildHandler(
       }
       final answer = handleMcpMessage(
         message,
-        repo: () => Repo(UserFieldStore(store, access.user.id)),
+        // "Today" is the person's today: the time zone of the device the
+        // key was made on, else the server's (often UTC in Docker).
+        repo: () => Repo(
+          UserFieldStore(store, access.user.id),
+          clock: switch (_knownZone(access.timeZone)) {
+            final zone? => () => tz.TZDateTime.from(
+              now(),
+              tz.getLocation(zone),
+            ),
+            null => now,
+          },
+        ),
         canWrite: access.canWrite,
       );
       return answer == null ? Response(202) : _json(answer);
@@ -721,6 +738,18 @@ Future<Response> _ownerOnly(
     return _jsonError(403, 'Only the server owner can do that.');
   }
   return await action();
+}
+
+/// [name] if it's a time zone this server knows, like "America/Toronto".
+String? _knownZone(Object? name) {
+  if (name is! String || name.isEmpty) return null;
+  if (!tz.timeZoneDatabase.isInitialized) tzdata.initializeTimeZones();
+  try {
+    tz.getLocation(name);
+    return name;
+  } on Exception {
+    return null;
+  }
 }
 
 Response _methodNotAllowed() => Response(

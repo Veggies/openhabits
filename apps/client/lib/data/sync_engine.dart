@@ -438,6 +438,8 @@ class SyncEngine extends ChangeNotifier {
       'name': name,
       'access': canWrite ? 'write' : 'read',
       'expiresInDays': expiresInDays,
+      // So the key's "today" is this person's today, not the server's.
+      'timeZone': ?localTimeZoneName(),
     });
     return (key: b['key'] as String, info: ApiKey.fromJson(b));
   }
@@ -848,6 +850,30 @@ class SyncException implements Exception {
 
   @override
   String toString() => message;
+}
+
+/// This device's time zone as a name like "America/Toronto", if it can
+/// tell: Linux keeps it in /etc/timezone or the /etc/localtime link.
+/// Windows uses its own names, so there the server's zone is used instead.
+String? localTimeZoneName() {
+  if (!Platform.isLinux && !Platform.isMacOS) return null;
+  try {
+    final named = File('/etc/timezone');
+    if (named.existsSync()) {
+      final name = named.readAsStringSync().trim();
+      if (name.isNotEmpty) return name;
+    }
+  } on FileSystemException {
+    // Not there; try the link.
+  }
+  try {
+    final target = Link('/etc/localtime').targetSync();
+    final i = target.indexOf('zoneinfo/');
+    if (i >= 0) return target.substring(i + 'zoneinfo/'.length);
+  } on FileSystemException {
+    // Not a link.
+  }
+  return null;
 }
 
 /// The MCP server's settings, as the app shows them.

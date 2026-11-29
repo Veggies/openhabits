@@ -245,6 +245,11 @@ void main() {
       expect(made.info.lastFour, made.key.substring(made.key.length - 4));
       expect(made.info.canWrite, true);
       expect(made.info.expiresAt, isNotNull);
+      // The key carries this device's time zone, for the person's "today".
+      expect(
+        auth.apiKeysFor(auth.userByName('ryan')!.id).single['timeZone'],
+        localTimeZoneName(),
+      );
       final keys = await phone.sync.apiKeys();
       expect(keys.map((k) => k.name), ['Gemini CLI']);
       await phone.sync.revokeApiKey(keys.single.id);

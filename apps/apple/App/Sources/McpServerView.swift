@@ -315,6 +315,7 @@ private struct ApiKeyRow: View {
             Spacer()
             Button("Revoke…", role: .destructive, action: revoke)
                 .buttonStyle(.borderless)
+                .foregroundStyle(.red)
         }
         .padding(.vertical, 2)
     }

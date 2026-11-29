@@ -146,7 +146,7 @@ const _instructions =
     'plus one-off tasks sorted by important and urgent, and a short weekly '
     'review. Start with get_summary: it has every habit with its plan, '
     'streak and recent days, plus tasks and recent reviews. Dates are '
-    'YYYY-MM-DD in the server\'s time zone; "today" in get_summary says '
+    'YYYY-MM-DD in the person\'s time zone; "today" in get_summary says '
     'what today is. Habits and tasks can be named by id or by name.';
 
 const _writeNote =

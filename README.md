@@ -91,6 +91,12 @@ The app also works as a command, called `openhabits` if you installed with Homeb
 
 You can point an AI agent at it and ask how your habits are going, or ask it to make changes for you.
 
+### Connect an AI tool over MCP
+
+AI tools that support the Model Context Protocol (MCP), like Gemini CLI, Claude Code, LM Studio or Open WebUI, can connect to your server directly, with nothing to install on your devices. In the app, open **Settings › MCP Server**. Your server's owner turns it on there, and then anyone on the server can create an API key for their own habits. The screen shows the address, the tools an AI can use, and setup to copy and paste for each AI tool.
+
+A key is either **read only** or **read and write**. Read and write lets an AI check habits in, add and change tasks, and fill in your weekly review. No key can delete anything, or create or change the habits themselves. ChatGPT and claude.ai on the web need a different kind of sign-in, so they can't connect yet.
+
 ## For developers
 
 How it's built, how sync works and how to run the tests: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).

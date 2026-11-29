@@ -115,7 +115,10 @@ class AuthStore {
         last_four TEXT NOT NULL,
         created_at TEXT NOT NULL,
         last_used TEXT,
-        expires_at TEXT
+        expires_at TEXT,
+        -- The time zone of the device it was made on (an IANA name), so
+        -- "today" is that person's today, not the server's.
+        time_zone TEXT
       );
     ''');
   }
@@ -400,6 +403,7 @@ class AuthStore {
     required String name,
     required String access,
     Duration? expiresIn,
+    String? timeZone,
   }) {
     final label = name.trim();
     if (label.isEmpty) throw const AuthException('Give the key a name.');
@@ -414,7 +418,7 @@ class AuthStore {
     final now = _clock().toUtc();
     _db.execute(
       'INSERT INTO api_keys (id, key_hash, user_id, name, access, last_four, '
-      'created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      'created_at, expires_at, time_zone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [
         id,
         _sha(key),
@@ -424,6 +428,7 @@ class AuthStore {
         key.substring(key.length - 4),
         now.toIso8601String(),
         expiresIn == null ? null : now.add(expiresIn).toIso8601String(),
+        timeZone,
       ],
     );
     return (
@@ -435,8 +440,8 @@ class AuthStore {
   /// [userId]'s API keys, newest first, without the keys themselves.
   List<Map<String, Object?>> apiKeysFor(String userId) => [
     for (final r in _db.select(
-      'SELECT id, name, access, last_four, created_at, last_used, expires_at '
-      'FROM api_keys WHERE user_id = ? ORDER BY created_at DESC',
+      'SELECT id, name, access, last_four, created_at, last_used, expires_at, '
+      'time_zone FROM api_keys WHERE user_id = ? ORDER BY created_at DESC',
       [userId],
     ))
       {
@@ -447,6 +452,7 @@ class AuthStore {
         'createdAt': r['created_at'],
         'lastUsed': r['last_used'],
         'expiresAt': r['expires_at'],
+        'timeZone': r['time_zone'],
       },
   ];
 
@@ -466,9 +472,10 @@ class AuthStore {
   /// Who an API key belongs to and what it may do, or null if it isn't
   /// valid (unknown, revoked or expired). Notes when it was last used, at
   /// most once a minute.
-  ({User user, bool canWrite})? userForApiKey(String key) {
+  ({User user, bool canWrite, String? timeZone})? userForApiKey(String key) {
     final rows = _db.select(
-      'SELECT id, user_id, access, last_used, expires_at FROM api_keys '
+      'SELECT id, user_id, access, last_used, expires_at, time_zone '
+      'FROM api_keys '
       'WHERE key_hash = ?',
       [_sha(key)],
     );
@@ -487,7 +494,11 @@ class AuthStore {
         r['id'],
       ]);
     }
-    return (user: user, canWrite: r['access'] == 'write');
+    return (
+      user: user,
+      canWrite: r['access'] == 'write',
+      timeZone: r['time_zone'] as String?,
+    );
   }
 
   /// A one-time code that signs a new device in as [userId]: shown as a QR

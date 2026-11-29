@@ -7,6 +7,7 @@ import 'package:server/settings_store.dart';
 import 'package:server/sync_store.dart';
 import 'package:shelf/shelf.dart';
 import 'package:test/test.dart';
+import 'package:timezone/data/latest.dart' as tz;
 
 import 'support/requests.dart';
 
@@ -31,13 +32,23 @@ void main() {
   }
 
   /// Makes an API key through the app's API and returns it.
-  Future<String> makeKey(String access, {int? days, String? token}) async {
+  Future<String> makeKey(
+    String access, {
+    int? days,
+    String? token,
+    String? timeZone,
+  }) async {
     final (status, b) = await send(
       handler,
       'POST',
       '/api-keys',
       token: token ?? owner,
-      body: {'name': 'Gemini CLI', 'access': access, 'expiresInDays': days},
+      body: {
+        'name': 'Gemini CLI',
+        'access': access,
+        'expiresInDays': days,
+        'timeZone': timeZone,
+      },
     );
     expect(status, 200, reason: '$b');
     return b['key'] as String;
@@ -79,6 +90,8 @@ void main() {
   Repo repoFor(String userId) =>
       Repo(UserFieldStore(store, userId), clock: () => now.toLocal());
 
+  setUpAll(tz.initializeTimeZones);
+
   setUp(() async {
     now = DateTime.utc(2026, 11, 29, 9);
     store = SyncStore.inMemory();
@@ -86,7 +99,7 @@ void main() {
     settings = SettingsStore(store.db);
     auth.createOwner('ryan', password: 'correct horse');
     ownerId = auth.userByName('ryan')!.id;
-    handler = buildHandler(store, auth, settings: settings);
+    handler = buildHandler(store, auth, settings: settings, now: () => now);
     owner = await login('ryan', 'correct horse');
   });
 
@@ -245,6 +258,37 @@ void main() {
         'date': dateKey(addDays(now.toLocal(), 1)),
       });
       expect((future['result'] as Map)['isError'], true);
+    });
+
+    test("today is the key's person's today, not the server's", () async {
+      final read = repoFor(ownerId).createHabit({'name': 'Read'});
+      // 1pm UTC on the 29th is 2am on the 30th in New Zealand...
+      now = DateTime.utc(2026, 11, 29, 13);
+      final nz = await makeKey('write', timeZone: 'Pacific/Auckland');
+      final there = await call(nz, 'check_in', {
+        'habit': read,
+        'status': 'done',
+      });
+      expect(
+        ((there['result'] as Map)['structuredContent'] as Map)['day'],
+        '2026-11-30',
+      );
+      // ...and 3am UTC on the 30th is still the 29th in California.
+      now = DateTime.utc(2026, 11, 30, 3);
+      final la = await makeKey('write', timeZone: 'America/Los_Angeles');
+      final here = await call(la, 'check_in', {
+        'habit': read,
+        'status': 'done',
+      });
+      expect(
+        ((here['result'] as Map)['structuredContent'] as Map)['day'],
+        '2026-11-29',
+      );
+      // A zone the server doesn't know is ignored rather than refused.
+      await makeKey('read', timeZone: 'Mars/Olympus_Mons');
+      expect([
+        for (final k in auth.apiKeysFor(ownerId)) k['timeZone'],
+      ], unorderedEquals(['Pacific/Auckland', 'America/Los_Angeles', null]));
     });
 
     test('tasks can be added, changed and finished, but not deleted', () async {

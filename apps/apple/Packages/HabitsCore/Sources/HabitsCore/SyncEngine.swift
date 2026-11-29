@@ -395,6 +395,8 @@ public final class SyncEngine {
         let b = try await post("/api-keys", [
             "name": .string(name), "access": .string(canWrite ? "write" : "read"),
             "expiresInDays": expiresInDays.map { .int($0) } ?? .null,
+            // So the key's "today" is this person's today, not the server's.
+            "timeZone": .string(TimeZone.current.identifier),
         ])
         let info = try JSONDecoder().decode(ApiKey.self, from: Data(JSONValue.object(b).encoded().utf8))
         return (b["key"]?.string ?? "", info)
