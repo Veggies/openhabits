@@ -108,7 +108,7 @@ class Repo {
     if (habits.isEmpty) return false;
     final thisWeek = startOfWeek(clock(), weekStart);
     final hadHabitsLastWeek = habits.any(
-      (h) => h.createdAt.toLocal().isBefore(thisWeek),
+      (h) => toPersonLocal(h.createdAt).isBefore(thisWeek),
     );
     return hadHabitsLastWeek && review(addDays(thisWeek, -7)).answers.isEmpty;
   }
@@ -180,7 +180,7 @@ class Repo {
     // A date that can't be read counts from the start, as in the Apple app.
     final since =
         tryParseDateKey(plan.steppedUpAt) ??
-        dateOnly(habit.createdAt.toLocal());
+        dateOnly(toPersonLocal(habit.createdAt));
     if (daysBetween(since, today) < 14) return null;
     final (:done, :scheduled) = record(habit, today, 14);
     if (scheduled == 0) return null;
@@ -211,7 +211,10 @@ class Repo {
       'sizeHistory': [
         // The first change also records where it started.
         if (plan.sizeHistory.isEmpty && plan.twoMinute.isNotEmpty)
-          {'text': plan.twoMinute, 'since': dateKey(habit.createdAt.toLocal())},
+          {
+            'text': plan.twoMinute,
+            'since': dateKey(toPersonLocal(habit.createdAt)),
+          },
         for (final v in plan.sizeHistory) {'text': v.text, 'since': v.since},
         {'text': next, 'since': today},
       ],

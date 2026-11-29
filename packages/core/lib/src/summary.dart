@@ -139,7 +139,7 @@ Map<String, Object?> _habit(Repo repo, Habit h, DateTime today) {
         for (final v in p.sizeHistory) {'version': v.text, 'since': v.since},
       ],
   };
-  final startDay = dateOnly(h.createdAt.toLocal());
+  final startDay = dateOnly(toPersonLocal(h.createdAt));
   final strength = habitStrength(repo, h);
   final week = repo.record(h, today, 7);
   final month = repo.record(h, today, 30);

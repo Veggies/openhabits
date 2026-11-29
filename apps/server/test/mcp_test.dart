@@ -291,6 +291,61 @@ void main() {
       ], unorderedEquals(['Pacific/Auckland', 'America/Los_Angeles', null]));
     });
 
+    test("stored times are read in the key's time zone too", () async {
+      // Made at 12:30 UTC on the 29th: already the 30th in New Zealand.
+      now = DateTime.utc(2026, 11, 29, 12, 30);
+      repoFor(ownerId).createHabit({'name': 'Read'});
+      now = DateTime.utc(2026, 11, 30, 0);
+      final nz = await makeKey('read', timeZone: 'Pacific/Auckland');
+      final out = await call(nz, 'get_summary');
+      final summary = (out['result'] as Map)['structuredContent'] as Map;
+      final habit = (summary['habits'] as List).single as Map;
+      expect(habit['startedOn'], '2026-11-30');
+      expect(summary['today'], '2026-11-30');
+    });
+
+    test('a date that does not exist is refused, not rolled over', () async {
+      final key = await makeKey('write');
+      final out = await call(key, 'add_task', {
+        'title': 'Pay the rent',
+        'due': '2026-02-31',
+      });
+      expect((out['result'] as Map)['isError'], true);
+      expect(repoFor(ownerId).tasks, isEmpty);
+    });
+
+    test(
+      'a write that loses to a device with its clock ahead says so',
+      () async {
+        final repo = repoFor(ownerId);
+        final read = repo.createHabit({'name': 'Read'});
+        final day = now.toLocal();
+        // A phone with its clock three days ahead checked in today.
+        store.apply(ownerId, [
+          Change(
+            table: Tables.habitChecks,
+            rowId: Habit.checkId(read, day),
+            field: 'done',
+            value: true,
+            hlc: Hlc(
+              DateTime.now()
+                  .add(const Duration(days: 3))
+                  .millisecondsSinceEpoch,
+              0,
+              'phone',
+            ),
+          ),
+        ]);
+        final key = await makeKey('write');
+        final out = await call(key, 'check_in', {
+          'habit': read,
+          'status': 'not_done',
+        });
+        expect((out['result'] as Map)['isError'], true);
+        expect(repoFor(ownerId).isHabitDone(read, day), true);
+      },
+    );
+
     test('tasks can be added, changed and finished, but not deleted', () async {
       final key = await makeKey('write');
       final added = await call(key, 'add_task', {

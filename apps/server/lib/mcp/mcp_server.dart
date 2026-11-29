@@ -434,8 +434,15 @@ Map<String, Object?> _string(String description) => {
 /// A date argument, or null if it was left out (or null).
 DateTime? _date(Object? value, String name) {
   if (value == null) return null;
-  final d = value is String ? tryParseDateKey(value.trim()) : null;
-  if (d == null) throw ToolProblem('$name needs to be a date like 2026-12-04.');
+  final text = value is String ? value.trim() : '';
+  final d = RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(text)
+      ? tryParseDateKey(text)
+      : null;
+  // A day that doesn't exist, like February 31, would otherwise roll over
+  // into the next month.
+  if (d == null || dateKey(d) != text) {
+    throw ToolProblem('$name needs to be a real date, like 2026-12-04.');
+  }
   return d;
 }
 

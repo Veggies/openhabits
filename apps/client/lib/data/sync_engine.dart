@@ -860,7 +860,9 @@ class SyncException implements Exception {
 Future<String?> localTimeZoneName() async {
   try {
     final name = (await FlutterTimezone.getLocalTimezone()).identifier;
-    if (name.isNotEmpty) return name;
+    // On Linux, "UTC" is also what the plugin says when it can't tell, so
+    // the system files below get a say first.
+    if (name.isNotEmpty && !(name == 'UTC' && Platform.isLinux)) return name;
   } on Object {
     // No plugin here (as in tests), or the system wouldn't say.
   }

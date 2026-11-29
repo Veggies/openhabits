@@ -27,7 +27,7 @@ struct McpServerView: View {
                 if s.enabled {
                     ConnectionSection(settings: s, homeUrl: app.sync.mcpHomeUrl ?? "")
                     ToolsSection()
-                    SetupSection(url: app.sync.mcpHomeUrl ?? "", key: nil)
+                    SetupSection(homeUrl: app.sync.mcpHomeUrl ?? "", remoteUrl: s.remoteUrl, key: nil)
                     keysSection
                 }
             }
@@ -37,7 +37,8 @@ struct McpServerView: View {
         .inlineTitle()
         .task { await load() }
         .sheet(isPresented: $creating, onDismiss: { Task { await loadKeys() } }) {
-            CreateApiKeyView(url: app.sync.mcpHomeUrl ?? "")
+            CreateApiKeyView(homeUrl: app.sync.mcpHomeUrl ?? "",
+                remoteUrl: (try? settings?.get())?.remoteUrl)
         }
         .confirmationDialog("Revoke \(revoking?.name ?? "this key")?",
             isPresented: Binding(get: { revoking != nil }, set: { if !$0 { revoking = nil } }),
@@ -249,16 +250,27 @@ private enum McpClient: String, CaseIterable, Identifiable {
 /// Copy-and-paste setup for each AI tool, with [key] filled in when it's
 /// known (right after making one) or a placeholder.
 private struct SetupSection: View {
-    let url: String
+    let homeUrl: String
+    /// The address away from home, if the server has one AI tools accept.
+    let remoteUrl: String?
     let key: String?
     @State private var client = McpClient.gemini
+    @State private var away = false
     @State private var copied = false
 
     var body: some View {
+        let url = away ? (remoteUrl ?? homeUrl) : homeUrl
         let text = client.setup(url: url, key: key ?? "<API key>")
         Section {
             Picker("AI tool", selection: $client) {
                 ForEach(McpClient.allCases) { Text($0.rawValue).tag($0) }
+            }
+            if remoteUrl != nil {
+                Picker("Connect from", selection: $away) {
+                    Text("Home network").tag(false)
+                    Text("Away from home").tag(true)
+                }
+                .pickerStyle(.segmented)
             }
             Text(client.where_ + (key == nil ? ", with one of your API keys in place of <API key>." : "."))
                 .font(.callout)
@@ -275,6 +287,7 @@ private struct SetupSection: View {
             Text("Setup")
         }
         .onChange(of: client) { copied = false }
+        .onChange(of: away) { copied = false }
     }
 }
 
@@ -340,7 +353,8 @@ private struct ApiKeyRow: View {
 /// Make an API key: a name, an expiry and the access. Then the key, shown
 /// once, with the setup filled in.
 private struct CreateApiKeyView: View {
-    let url: String
+    let homeUrl: String
+    let remoteUrl: String?
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
@@ -444,7 +458,7 @@ private struct CreateApiKeyView: View {
                 Text(made.info.expiresAt == nil ? "Never expires" : "Expires in \(expiry ?? 0) days")
             }
         }
-        SetupSection(url: url, key: made.key)
+        SetupSection(homeUrl: homeUrl, remoteUrl: remoteUrl, key: made.key)
     }
 
     private func create() async {

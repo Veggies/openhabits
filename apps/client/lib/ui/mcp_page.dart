@@ -71,7 +71,8 @@ class _McpPageState extends State<McpPage> {
   Object? _error;
   List<ApiKey> _keys = const [];
 
-  SyncEngine get _sync => AppScope.read(context).sync;
+  // Read once, so nothing reaches for the context after an await.
+  late final SyncEngine _sync = AppScope.read(context).sync;
 
   @override
   void initState() {
@@ -105,11 +106,12 @@ class _McpPageState extends State<McpPage> {
 
   Future<void> _setEnabled(bool on) => _attempt(() async {
     final s = await _sync.setMcpEnabled(on);
-    final keys = s.enabled ? await _sync.apiKeys() : const <ApiKey>[];
-    setState(() {
-      _settings = s;
-      _keys = keys;
-    });
+    // Shown straight away, even if the keys then fail to load.
+    if (!mounted) return;
+    setState(() => _settings = s);
+    if (!s.enabled) return;
+    final keys = await _sync.apiKeys();
+    if (mounted) setState(() => _keys = keys);
   });
 
   Future<void> _revoke(ApiKey key) async {
@@ -133,9 +135,10 @@ class _McpPageState extends State<McpPage> {
         ],
       ),
     );
-    if (sure != true) return;
+    if (sure != true || !mounted) return;
     await _attempt(() async {
       await _sync.revokeApiKey(key.id);
+      if (!mounted) return;
       setState(() => _keys = [..._keys]..removeWhere((k) => k.id == key.id));
     });
   }
@@ -143,11 +146,17 @@ class _McpPageState extends State<McpPage> {
   Future<void> _create() async {
     await showDialog<void>(
       context: context,
-      builder: (_) => _CreateKeyDialog(url: _sync.mcpHomeUrl ?? ''),
+      // Only Cancel or Done close it, so a key being made isn't lost.
+      barrierDismissible: false,
+      builder: (_) => _CreateKeyDialog(
+        homeUrl: _sync.mcpHomeUrl ?? '',
+        remoteUrl: _settings?.remoteUrl,
+      ),
     );
+    if (!mounted) return;
     await _attempt(() async {
       final keys = await _sync.apiKeys();
-      setState(() => _keys = keys);
+      if (mounted) setState(() => _keys = keys);
     });
   }
 
@@ -262,7 +271,7 @@ class _McpPageState extends State<McpPage> {
                 'anything, or create, edit or delete habits.',
               ),
               section('Setup'),
-              _SetupCard(url: home),
+              _SetupCard(homeUrl: home, remoteUrl: s.remoteUrl),
               section('Your API keys'),
               Card(
                 child: Column(
@@ -449,9 +458,12 @@ enum _Client {
 /// Copy-and-paste setup for each AI tool, with [apiKey] filled in when it's
 /// known (right after making one) or a placeholder.
 class _SetupCard extends StatefulWidget {
-  final String url;
+  final String homeUrl;
+
+  /// The address away from home, if the server has one AI tools accept.
+  final String? remoteUrl;
   final String? apiKey;
-  const _SetupCard({required this.url, this.apiKey});
+  const _SetupCard({required this.homeUrl, this.remoteUrl, this.apiKey});
 
   @override
   State<_SetupCard> createState() => _SetupCardState();
@@ -459,11 +471,14 @@ class _SetupCard extends StatefulWidget {
 
 class _SetupCardState extends State<_SetupCard> {
   var _client = _Client.gemini;
+  var _away = false;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final text = _client.setup(widget.url, widget.apiKey ?? '<API key>');
+    final remote = widget.remoteUrl;
+    final url = _away && remote != null ? remote : widget.homeUrl;
+    final text = _client.setup(url, widget.apiKey ?? '<API key>');
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -482,6 +497,18 @@ class _SetupCardState extends State<_SetupCard> {
                 onSelectionChanged: (s) => setState(() => _client = s.first),
               ),
             ),
+            if (remote != null) ...[
+              const SizedBox(height: 8),
+              SegmentedButton<bool>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: false, label: Text('Home network')),
+                  ButtonSegment(value: true, label: Text('Away from home')),
+                ],
+                selected: {_away},
+                onSelectionChanged: (s) => setState(() => _away = s.first),
+              ),
+            ],
             const SizedBox(height: 10),
             Text(
               '${_client.where}'
@@ -519,8 +546,9 @@ class _SetupCardState extends State<_SetupCard> {
 /// Make an API key: a name, an expiry and the access. Then the key, shown
 /// once, with the setup filled in.
 class _CreateKeyDialog extends StatefulWidget {
-  final String url;
-  const _CreateKeyDialog({required this.url});
+  final String homeUrl;
+  final String? remoteUrl;
+  const _CreateKeyDialog({required this.homeUrl, this.remoteUrl});
 
   @override
   State<_CreateKeyDialog> createState() => _CreateKeyDialogState();
@@ -542,15 +570,16 @@ class _CreateKeyDialogState extends State<_CreateKeyDialog> {
 
   Future<void> _create() async {
     setState(() => _working = true);
+    final sync = AppScope.read(context).sync;
     try {
-      final made = await AppScope.read(context).sync.createApiKey(
+      final made = await sync.createApiKey(
         name: _name.text.trim(),
         canWrite: _canWrite,
         expiresInDays: _expiry,
       );
-      setState(() => _made = made);
+      if (mounted) setState(() => _made = made);
     } catch (e) {
-      setState(() => _problem = '$e');
+      if (mounted) setState(() => _problem = '$e');
     } finally {
       if (mounted) setState(() => _working = false);
     }
@@ -701,7 +730,11 @@ class _CreateKeyDialogState extends State<_CreateKeyDialog> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    _SetupCard(url: widget.url, apiKey: made.key),
+                    _SetupCard(
+                      homeUrl: widget.homeUrl,
+                      remoteUrl: widget.remoteUrl,
+                      apiKey: made.key,
+                    ),
                   ],
                 ),
         ),
@@ -709,7 +742,7 @@ class _CreateKeyDialogState extends State<_CreateKeyDialog> {
       actions: made == null
           ? [
               TextButton(
-                onPressed: () => Navigator.pop(context),
+                onPressed: _working ? null : () => Navigator.pop(context),
                 child: const Text('Cancel'),
               ),
               FilledButton(

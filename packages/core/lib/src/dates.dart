@@ -1,3 +1,5 @@
+import 'dart:async';
+
 /// Date-only values are stored as `yyyy-MM-dd` strings so they mean the same
 /// calendar day on every device, whatever its time zone.
 String dateKey(DateTime d) =>
@@ -64,3 +66,18 @@ DateTime addMonths(DateTime d, int months) {
 
 String formatTime(int hour, int minute) =>
     '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+
+/// Turns a stored time (kept in UTC) into the person's local time. In the
+/// apps that's the device's time zone. The server answers for people in
+/// other zones, so it runs each request in [inLocalTime] with theirs.
+DateTime toPersonLocal(DateTime d) => switch (Zone.current[_personLocal]) {
+  final DateTime Function(DateTime) local => local(d),
+  _ => d.toLocal(),
+};
+
+/// Runs [body] with [local] as [toPersonLocal], e.g. converting to the time
+/// zone of whoever the server is answering.
+R inLocalTime<R>(DateTime Function(DateTime) local, R Function() body) =>
+    runZoned(body, zoneValues: {_personLocal: local});
+
+const _personLocal = #openhabitsPersonLocal;

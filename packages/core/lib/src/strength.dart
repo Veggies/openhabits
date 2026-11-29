@@ -23,7 +23,8 @@ enum StrengthLevel {
   final today = dateOnly(repo.clock());
   final (:done, :scheduled) = repo.record(h, today, 28);
   final level =
-      scheduled == 0 || daysBetween(dateOnly(h.createdAt.toLocal()), today) < 7
+      scheduled == 0 ||
+          daysBetween(dateOnly(toPersonLocal(h.createdAt)), today) < 7
       ? StrengthLevel.justStarted
       : done >= Repo.growDaysNeeded(scheduled)
       ? StrengthLevel.strong

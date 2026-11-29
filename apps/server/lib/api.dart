@@ -630,22 +630,25 @@ Handler buildHandler(
           'error': {'code': -32600, 'message': 'Send one message at a time.'},
         });
       }
-      final answer = handleMcpMessage(
+      // "Today", and every stored time, are the person's: the time zone of
+      // the device the key was made on, else the server's (often UTC in
+      // Docker). Answering doesn't wait on anything, so the zone holds for
+      // exactly this request.
+      final zone = switch (_knownZone(access.timeZone)) {
+        final name? => tz.getLocation(name),
+        null => null,
+      };
+      Map<String, Object?>? answerIt() => handleMcpMessage(
         message,
-        // "Today" is the person's today: the time zone of the device the
-        // key was made on, else the server's (often UTC in Docker).
         repo: () => Repo(
           UserFieldStore(store, access.user.id),
-          clock: switch (_knownZone(access.timeZone)) {
-            final zone? => () => tz.TZDateTime.from(
-              now(),
-              tz.getLocation(zone),
-            ),
-            null => now,
-          },
+          clock: zone == null ? now : () => tz.TZDateTime.from(now(), zone),
         ),
         canWrite: access.canWrite,
       );
+      final answer = zone == null
+          ? answerIt()
+          : inLocalTime((d) => tz.TZDateTime.from(d, zone), answerIt);
       return answer == null ? Response(202) : _json(answer);
     })
     ..get('/mcp', (Request _) => _methodNotAllowed())

@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:core/repo.dart';
 
 import '../sync_store.dart';
+import 'mcp_server.dart' show ToolProblem;
 
 /// One person's synced data as a [FieldStore], so the shared [Repo] can read
 /// and change it on the server. Writes are stamped by the server and go
@@ -31,10 +32,19 @@ class UserFieldStore implements FieldStore {
   void write(String table, String rowId, Fields fields) {
     if (fields.isEmpty) return;
     final hlc = sync.stamp();
-    sync.apply(userId, [
+    final won = sync.apply(userId, [
       for (final MapEntry(:key, :value) in fields.entries)
         Change(table: table, rowId: rowId, field: key, value: value, hlc: hlc),
     ]);
+    // Only possible when a device stamped this row with its clock more than
+    // a day ahead: its value counts as newer than anything written now.
+    if (won < fields.length) {
+      throw const ToolProblem(
+        "That didn't save: one of your devices changed it more recently, "
+        'with its clock set ahead. Check the date and time on your devices, '
+        'then try again.',
+      );
+    }
     this.table(table).putIfAbsent(rowId, () => {}).addAll(fields);
   }
 
