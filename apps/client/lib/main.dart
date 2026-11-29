@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:dynamic_color/dynamic_color.dart';
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -66,8 +65,8 @@ class App extends StatefulWidget {
 class _AppState extends State<App> {
   late final nav = AppNav(widget.repo.store);
 
-  /// The device's own colour, for the "System" accent: the wallpaper
-  /// colours on Android 12 and later, the accent colour on Windows.
+  /// The device's own colour, for the "System" accent: the accent colour
+  /// on Windows.
   Color? systemColor;
 
   @override
@@ -128,11 +127,9 @@ class _AppState extends State<App> {
 ThemeData _theme(Color seed, Brightness brightness) => ThemeData(
   colorSchemeSeed: seed,
   brightness: brightness,
-  // The spreading "ripple" on tap is an Android convention; elsewhere it
-  // looks like a glitch, so only hover and press highlights are kept.
-  splashFactory: defaultTargetPlatform == TargetPlatform.android
-      ? null
-      : NoSplash.splashFactory,
+  // The spreading "ripple" on tap is an Android convention; on a computer
+  // it looks like a glitch, so only hover and press highlights are kept.
+  splashFactory: NoSplash.splashFactory,
 );
 
 /// Shows the setup wizard until it has been completed on this device.

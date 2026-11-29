@@ -4,7 +4,7 @@
 #
 #   1. builds the server image and starts a throwaway copy of it
 #   2. the Swift core (iPhone/iPad/Mac) signs in, pairs a second device and syncs
-#   3. the Swift core makes a habit; the Flutter core (Android/Windows/Linux)
+#   3. the Swift core makes a habit; the Flutter core (Windows/Linux)
 #      reads it and edits it; the Swift core reads the edit back
 #
 # Usage: tool/cross_app_check.sh   (needs Docker, Swift and fvm)
@@ -42,8 +42,8 @@ echo "› Apple: sign in, pair a second device, sync, resolve a conflict"
 swift_test WithAServer
 echo "› Apple: make a habit and tick it off for today"
 HABITS_CROSS_STEP=write swift_test CrossApp
-echo "› Android: read the habit, rename it, untick it"
+echo "› Flutter: read the habit, rename it, untick it"
 (cd apps/client && fvm flutter test test/cross_app_test.dart 2>&1 | tail -3)
-echo "› Apple: see Android's changes"
+echo "› Apple: see the Flutter app's changes"
 HABITS_CROSS_STEP=read swift_test CrossApp
 echo "✓ The server and both apps agree"

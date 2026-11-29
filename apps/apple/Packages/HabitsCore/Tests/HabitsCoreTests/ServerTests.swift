@@ -77,7 +77,7 @@ struct WithAServer {
     }
 }
 
-/// One half of the Apple ↔ Android check in `tool/cross_app_check.sh`: the
+/// One half of the Apple ↔ Flutter check in `tool/cross_app_check.sh`: the
 /// Swift core writes a habit, the Flutter core edits it, the Swift core reads
 /// the edit back. Runs only when the script sets HABITS_CROSS_STEP.
 @MainActor
@@ -107,13 +107,13 @@ struct CrossApp {
     }
 
     @Test(.enabled(if: ProcessInfo.processInfo.environment["HABITS_CROSS_STEP"] == "read"))
-    func appleReadsAndroidsEdit() async throws {
+    func appleReadsFlutterEdit() async throws {
         let (repo, engine) = try await signedIn()
-        let habit = try #require(repo.habits.first { $0.name == "\(name) (from Android)" },
+        let habit = try #require(repo.habits.first { $0.name == "\(name) (from Flutter)" },
                                  "The edit made by the Flutter app didn't reach the Apple app")
         #expect(habit.weekdays == [2, 4])
         #expect(habit.duration == 25)
-        #expect(!repo.isDone(habit.id, repo.today), "Android unticked today")
+        #expect(!repo.isDone(habit.id, repo.today), "The Flutter app unticked today")
         repo.deleteHabit(habit.id)
         await engine.syncNow()
         await engine.signOut()

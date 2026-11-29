@@ -125,9 +125,6 @@ class SyncEngine extends ChangeNotifier {
     };
 
   static String _defaultDeviceName() => switch (defaultTargetPlatform) {
-    TargetPlatform.iOS => 'iPhone',
-    TargetPlatform.android => 'Android',
-    TargetPlatform.macOS => 'Mac',
     TargetPlatform.windows => 'Windows PC',
     TargetPlatform.linux => 'Linux PC',
     _ => 'Device',
