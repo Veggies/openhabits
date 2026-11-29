@@ -407,6 +407,43 @@ class SyncEngine extends ChangeNotifier {
     return (url: b['url'] as String, anywhere: b['anywhere'] == true);
   }
 
+  // ---- MCP ----
+
+  /// The MCP address on the home network: this device's server address.
+  String? get mcpHomeUrl => serverUrl == null ? null : '$serverUrl/mcp';
+
+  Future<McpSettings> mcpSettings() async =>
+      McpSettings.fromJson(await _send('GET', '/mcp-settings'));
+
+  /// Turns the MCP server on or off. Only the owner can.
+  Future<McpSettings> setMcpEnabled(bool on) async => McpSettings.fromJson(
+    await _send('PUT', '/admin/mcp', body: {'enabled': on}),
+  );
+
+  Future<List<ApiKey>> apiKeys() async {
+    final b = await _send('GET', '/api-keys');
+    return [
+      for (final k in b['keys'] as List? ?? const [])
+        ApiKey.fromJson(k as Map<String, Object?>),
+    ];
+  }
+
+  /// Makes an API key. Returns the key itself, which can't be shown again.
+  Future<({String key, ApiKey info})> createApiKey({
+    required String name,
+    required bool canWrite,
+    int? expiresInDays,
+  }) async {
+    final b = await _post('/api-keys', {
+      'name': name,
+      'access': canWrite ? 'write' : 'read',
+      'expiresInDays': expiresInDays,
+    });
+    return (key: b['key'] as String, info: ApiKey.fromJson(b));
+  }
+
+  Future<void> revokeApiKey(String id) => _send('DELETE', '/api-keys/$id');
+
   Future<List<Account>> people() async {
     final b = await _send('GET', '/users');
     return [
@@ -606,6 +643,11 @@ class SyncEngine extends ChangeNotifier {
       decoded =
           jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, Object?>;
     } catch (_) {}
+    // This server, verified above, doesn't know the request: it's older
+    // than the app.
+    if (decoded == null && response.statusCode == 404 && expected != null) {
+      throw SyncException.serverNeedsUpdate;
+    }
     // Every answer from the server is JSON. Anything else came from
     // something else at this address (a hotel sign-in page, a proxy's error
     // page), so carry on as if nothing answered.
@@ -797,6 +839,79 @@ class SyncException implements Exception {
   final String message;
   const SyncException(this.message);
 
+  /// This device's own server answered, but doesn't know the request: it's
+  /// older than the app.
+  static const serverNeedsUpdate = SyncException(
+    'Your server needs an update for this. Update OpenHabits on your server, '
+    'then try again.',
+  );
+
   @override
   String toString() => message;
+}
+
+/// The MCP server's settings, as the app shows them.
+class McpSettings {
+  final bool enabled;
+
+  /// Only the server's owner can turn it on or off.
+  final bool canChange;
+
+  /// The address to give AI tools away from home, if the server has one
+  /// with a real certificate.
+  final String? remoteUrl;
+
+  const McpSettings({
+    required this.enabled,
+    required this.canChange,
+    this.remoteUrl,
+  });
+
+  factory McpSettings.fromJson(Map<String, Object?> j) => McpSettings(
+    enabled: j['enabled'] == true,
+    canChange: j['canChange'] == true,
+    remoteUrl: j['remoteUrl'] as String?,
+  );
+}
+
+/// An API key for an AI tool, without the key itself, which the server
+/// never shows again after it's made.
+class ApiKey {
+  final String id;
+  final String name;
+
+  /// "read" or "write" (which includes reading).
+  final String access;
+  final String lastFour;
+  final DateTime createdAt;
+  final DateTime? lastUsed;
+  final DateTime? expiresAt;
+
+  const ApiKey({
+    required this.id,
+    required this.name,
+    required this.access,
+    required this.lastFour,
+    required this.createdAt,
+    this.lastUsed,
+    this.expiresAt,
+  });
+
+  bool get canWrite => access == 'write';
+
+  factory ApiKey.fromJson(Map<String, Object?> j) => ApiKey(
+    id: j['id'] as String,
+    name: j['name'] as String,
+    access: j['access'] as String,
+    lastFour: j['lastFour'] as String,
+    createdAt: DateTime.parse(j['createdAt'] as String),
+    lastUsed: switch (j['lastUsed']) {
+      final String s => DateTime.parse(s),
+      _ => null,
+    },
+    expiresAt: switch (j['expiresAt']) {
+      final String s => DateTime.parse(s),
+      _ => null,
+    },
+  );
 }
