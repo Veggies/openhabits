@@ -618,146 +618,154 @@ class _CreateKeyDialogState extends State<_CreateKeyDialog> {
       );
     }
 
-    return AlertDialog(
-      title: Text(made == null ? 'Create API key' : 'API key created'),
-      content: SizedBox(
-        width: 520,
-        child: SingleChildScrollView(
-          child: made == null
-              ? RadioGroup<bool>(
-                  groupValue: _canWrite,
-                  onChanged: (v) => setState(() => _canWrite = v ?? false),
-                  child: Column(
+    // Esc (or a back gesture) can't close it while a key is being made,
+    // so its one-time value isn't lost.
+    return PopScope(
+      canPop: !_working,
+      child: AlertDialog(
+        title: Text(made == null ? 'Create API key' : 'API key created'),
+        content: SizedBox(
+          width: 520,
+          child: SingleChildScrollView(
+            child: made == null
+                ? RadioGroup<bool>(
+                    groupValue: _canWrite,
+                    onChanged: (v) => setState(() => _canWrite = v ?? false),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextField(
+                          controller: _name,
+                          autofocus: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Name',
+                            hintText: 'Gemini CLI',
+                          ),
+                          onChanged: (_) => setState(() {}),
+                        ),
+                        const SizedBox(height: 12),
+                        DropdownButtonFormField<int?>(
+                          initialValue: _expiry,
+                          decoration: const InputDecoration(
+                            labelText: 'Expires',
+                          ),
+                          items: const [
+                            DropdownMenuItem(value: null, child: Text('Never')),
+                            DropdownMenuItem(
+                              value: 30,
+                              child: Text('In 30 days'),
+                            ),
+                            DropdownMenuItem(
+                              value: 90,
+                              child: Text('In 90 days'),
+                            ),
+                            DropdownMenuItem(
+                              value: 365,
+                              child: Text('In a year'),
+                            ),
+                          ],
+                          onChanged: (v) => setState(() => _expiry = v),
+                        ),
+                        const SizedBox(height: 16),
+                        Text('Access', style: theme.textTheme.titleSmall),
+                        option(
+                          false,
+                          'Your habits and their history, plans and identity, '
+                          'tasks, and weekly reviews with the scorecard.',
+                        ),
+                        option(
+                          true,
+                          'Everything above, plus checking habits in (done, not '
+                          'done or a day off), adding, editing, finishing and '
+                          "reopening tasks, and filling in this week's review.",
+                        ),
+                        Text(
+                          'Neither can delete anything, create, edit or delete '
+                          'habits, or change your identity, plans or settings.',
+                          style: muted,
+                        ),
+                        if (_problem case final p?) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            p,
+                            style: TextStyle(color: theme.colorScheme.error),
+                          ),
+                        ],
+                      ],
+                    ),
+                  )
+                : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      TextField(
-                        controller: _name,
-                        autofocus: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Name',
-                          hintText: 'Gemini CLI',
+                      Card(
+                        color: Colors.orange.withValues(alpha: 0.15),
+                        child: const ListTile(
+                          leading: Icon(Icons.warning_amber_rounded),
+                          title: Text(
+                            "Copy this key now. You won't be able to see it "
+                            'again. If you lose it, revoke it and create a new '
+                            'one.',
+                          ),
                         ),
-                        onChanged: (_) => setState(() {}),
                       ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<int?>(
-                        initialValue: _expiry,
-                        decoration: const InputDecoration(labelText: 'Expires'),
-                        items: const [
-                          DropdownMenuItem(value: null, child: Text('Never')),
-                          DropdownMenuItem(
-                            value: 30,
-                            child: Text('In 30 days'),
+                      const SizedBox(height: 8),
+                      Text(made.info.name, style: theme.textTheme.titleSmall),
+                      SelectableText(
+                        made.key,
+                        style: const TextStyle(fontFamily: 'monospace'),
+                      ),
+                      Row(
+                        children: [
+                          AccessBadge(writes: made.info.canWrite),
+                          const SizedBox(width: 8),
+                          Text(
+                            made.info.expiresAt == null
+                                ? 'Never expires'
+                                : 'Expires in $_expiry days',
+                            style: muted,
                           ),
-                          DropdownMenuItem(
-                            value: 90,
-                            child: Text('In 90 days'),
-                          ),
-                          DropdownMenuItem(
-                            value: 365,
-                            child: Text('In a year'),
+                          const Spacer(),
+                          TextButton.icon(
+                            icon: const Icon(Icons.copy_outlined),
+                            label: const Text('Copy key'),
+                            onPressed: () => Clipboard.setData(
+                              ClipboardData(text: made.key),
+                            ),
                           ),
                         ],
-                        onChanged: (v) => setState(() => _expiry = v),
                       ),
-                      const SizedBox(height: 16),
-                      Text('Access', style: theme.textTheme.titleSmall),
-                      option(
-                        false,
-                        'Your habits and their history, plans and identity, '
-                        'tasks, and weekly reviews with the scorecard.',
+                      const SizedBox(height: 8),
+                      _SetupCard(
+                        homeUrl: widget.homeUrl,
+                        remoteUrl: widget.remoteUrl,
+                        apiKey: made.key,
                       ),
-                      option(
-                        true,
-                        'Everything above, plus checking habits in (done, not '
-                        'done or a day off), adding, editing, finishing and '
-                        "reopening tasks, and filling in this week's review.",
-                      ),
-                      Text(
-                        'Neither can delete anything, create, edit or delete '
-                        'habits, or change your identity, plans or settings.',
-                        style: muted,
-                      ),
-                      if (_problem case final p?) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          p,
-                          style: TextStyle(color: theme.colorScheme.error),
-                        ),
-                      ],
                     ],
                   ),
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Card(
-                      color: Colors.orange.withValues(alpha: 0.15),
-                      child: const ListTile(
-                        leading: Icon(Icons.warning_amber_rounded),
-                        title: Text(
-                          "Copy this key now. You won't be able to see it "
-                          'again. If you lose it, revoke it and create a new '
-                          'one.',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(made.info.name, style: theme.textTheme.titleSmall),
-                    SelectableText(
-                      made.key,
-                      style: const TextStyle(fontFamily: 'monospace'),
-                    ),
-                    Row(
-                      children: [
-                        AccessBadge(writes: made.info.canWrite),
-                        const SizedBox(width: 8),
-                        Text(
-                          made.info.expiresAt == null
-                              ? 'Never expires'
-                              : 'Expires in $_expiry days',
-                          style: muted,
-                        ),
-                        const Spacer(),
-                        TextButton.icon(
-                          icon: const Icon(Icons.copy_outlined),
-                          label: const Text('Copy key'),
-                          onPressed: () =>
-                              Clipboard.setData(ClipboardData(text: made.key)),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    _SetupCard(
-                      homeUrl: widget.homeUrl,
-                      remoteUrl: widget.remoteUrl,
-                      apiKey: made.key,
-                    ),
-                  ],
-                ),
+          ),
         ),
+        actions: made == null
+            ? [
+                TextButton(
+                  onPressed: _working ? null : () => Navigator.pop(context),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: _working || _name.text.trim().isEmpty
+                      ? null
+                      : _create,
+                  child: const Text('Create key'),
+                ),
+              ]
+            : [
+                FilledButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Done'),
+                ),
+              ],
       ),
-      actions: made == null
-          ? [
-              TextButton(
-                onPressed: _working ? null : () => Navigator.pop(context),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                onPressed: _working || _name.text.trim().isEmpty
-                    ? null
-                    : _create,
-                child: const Text('Create key'),
-              ),
-            ]
-          : [
-              FilledButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Done'),
-              ),
-            ],
     );
   }
 }
