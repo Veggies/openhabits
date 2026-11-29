@@ -20,6 +20,25 @@ struct TasksView: View {
     @Environment(AppModel.self) private var app
     @AppStorage("tasksLayout") private var layout = TasksLayout.list
     @State private var editing: TaskDraft?
+    @State private var showingFinished = false
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+
+    /// Finished Tasks sits beside the matrix where there's room (Mac,
+    /// iPad), and opens as its own screen on iPhone.
+    private var besideMatrix: Bool {
+        #if os(iOS)
+        sizeClass != .compact
+        #else
+        true
+        #endif
+    }
+
+    private var finishedToggle: some View {
+        Toggle("Finished Tasks", systemImage: "checkmark.circle", isOn: $showingFinished.animation())
+            .toggleStyle(.button)
+    }
 
     private var picker: some View {
         Picker("Show as", selection: $layout) {
@@ -36,6 +55,9 @@ struct TasksView: View {
             HStack(alignment: .firstTextBaseline, spacing: 16) {
                 Text("Tasks").font(.largeTitle.bold())
                 Spacer()
+                if layout == .matrix {
+                    finishedToggle.controlSize(.large)
+                }
                 picker
                 Button("New Task", systemImage: "plus") { editing = TaskDraft() }
                     .buttonStyle(.glassProminent)
@@ -54,13 +76,122 @@ struct TasksView: View {
         .inlineTitle()
         #if os(iOS)
         .toolbar {
+            if layout == .matrix {
+                ToolbarItem(placement: .topBarLeading) {
+                    finishedToggle.labelStyle(.iconOnly)
+                }
+            }
             ToolbarItem(placement: .principal) { picker }
             ToolbarItem(placement: .primaryAction) {
                 Button("New Task", systemImage: "plus") { editing = TaskDraft() }
             }
         }
         #endif
+        .taskFinishedNotice()
         .sheet(item: $editing) { TaskEditor(draft: $0) }
+        .inspector(isPresented: Binding(
+            get: { showingFinished && besideMatrix },
+            set: { showingFinished = $0 }
+        )) {
+            FinishedTasksPanel { showingFinished = false }
+                .inspectorColumnWidth(min: 260, ideal: 300, max: 400)
+        }
+        .navigationDestination(isPresented: Binding(
+            get: { showingFinished && !besideMatrix },
+            set: { showingFinished = $0 }
+        )) {
+            FinishedTasksPanel()
+        }
+        .onChange(of: layout) { _, now in
+            if now != .matrix { showingFinished = false }
+        }
+    }
+}
+
+/// Every finished task, grouped by the day you ticked it off, so you can
+/// bring back one from an earlier day. Today's are also in their boxes.
+private struct FinishedTasksPanel: View {
+    @Environment(AppModel.self) private var app
+    /// Beside the matrix there's no navigation bar, so the panel shows its
+    /// own title and a button to close it.
+    var onClose: (() -> Void)?
+
+    var body: some View {
+        let days = app.repo.finishedByDay
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 6) {
+                    if let onClose {
+                        HStack {
+                            Text("Finished Tasks").font(.headline)
+                            Spacer()
+                            Button("Close Finished Tasks", systemImage: "xmark.circle.fill", action: onClose)
+                                .labelStyle(.iconOnly)
+                                .font(.title3)
+                                .foregroundStyle(.secondary)
+                                .buttonStyle(.plain)
+                        }
+                    }
+                    Group {
+                        #if os(macOS)
+                        Text(days.isEmpty ? "Tasks you finish will show up here." : "Click the tick to mark the task as unfinished.")
+                        #else
+                        Text(days.isEmpty ? "Tasks you finish will show up here." : "Tap the tick to mark the task as unfinished.")
+                        #endif
+                    }
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                }
+                ForEach(days, id: \.day) { day, tasks in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(dayLabel(day))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        ForEach(tasks) { FinishedTaskRow(task: $0) }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+        }
+        .animation(.default, value: days.flatMap { $0.tasks.map(\.id) })
+        .navigationTitle("Finished Tasks")
+        .inlineTitle()
+    }
+
+    /// "Today", "Yesterday", or the date ("Tuesday, November 24").
+    private func dayLabel(_ day: Date) -> String {
+        let today = app.repo.today
+        if day == today { return "Today" }
+        if day == Days.add(today, -1) { return "Yesterday" }
+        return day.formatted(.dateTime.weekday(.wide).month(.wide).day())
+    }
+}
+
+/// A finished task in the panel: the tick, its title crossed out, and the
+/// box it goes back to.
+private struct FinishedTaskRow: View {
+    let task: TaskItem
+
+    var body: some View {
+        let box = taskQuadrant(task)
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            TickButton(task: task, color: box.color, font: .body)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(task.title)
+                    .strikethrough()
+                    .foregroundStyle(.secondary)
+                Label {
+                    Text(box.label)
+                } icon: {
+                    Circle().fill(box.color).frame(width: 7, height: 7)
+                }
+                .labelStyle(.titleAndIcon)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 5)
     }
 }
 
@@ -193,6 +324,7 @@ private struct QuadrantBox: View {
 
     var body: some View {
         let tasks = app.repo.tasks(in: box)
+        let done = app.repo.finishedToday(in: box)
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 Image(systemName: box.symbol)
@@ -213,22 +345,26 @@ private struct QuadrantBox: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
 
-            if tasks.isEmpty {
-                Text(box.hint)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 12)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        ForEach(tasks) { task in
-                            MatrixTaskRow(task: task, color: box.color, editing: $editing)
-                        }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if tasks.isEmpty {
+                        Text(box.hint)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .padding(.bottom, 6)
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 8)
+                    ForEach(tasks) { task in
+                        MatrixTaskRow(task: task, color: box.color, editing: $editing)
+                    }
+                    // Tasks finished today stay in the box, crossed out,
+                    // so you can untick one. Older ones are in Finished Tasks.
+                    ForEach(done) { task in
+                        MatrixTaskRow(task: task, color: box.color, editing: $editing)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 8)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -253,7 +389,11 @@ private struct MatrixTaskRow: View {
                 editing = TaskDraft(task)
             } label: {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(task.title).font(.subheadline).lineLimit(2)
+                    Text(task.title)
+                        .font(.subheadline)
+                        .lineLimit(2)
+                        .strikethrough(task.done)
+                        .foregroundStyle(task.done ? .secondary : .primary)
                     if let due = dueText(task, today: repo.today) {
                         Text(due.text).font(.caption2).foregroundStyle(due.overdue ? .red : .secondary)
                     }
@@ -309,7 +449,10 @@ private struct TickButton: View {
 
     var body: some View {
         Button {
-            withAnimation { app.repo.setTaskDone(task.id, !task.done) }
+            withAnimation {
+                app.repo.setTaskDone(task.id, !task.done)
+                app.finishedNotice = task.done ? nil : FinishedNotice(task: task)
+            }
         } label: {
             Image(systemName: task.done ? "checkmark.circle.fill" : "circle")
                 .font(font)
@@ -481,5 +624,58 @@ struct TaskEditor: View {
             app.repo.addTask(title: title, due: due, important: draft.important, urgent: draft.urgent)
         }
         dismiss()
+    }
+}
+
+/// The task you just ticked off, for the message with Undo.
+struct FinishedNotice: Identifiable, Equatable {
+    let id = UUID()
+    let task: TaskItem
+
+    static func == (a: Self, b: Self) -> Bool { a.id == b.id }
+}
+
+extension View {
+    /// Shows "… completed!" with an Undo button at the bottom for a few
+    /// seconds after you tick off a task.
+    func taskFinishedNotice() -> some View { modifier(TaskFinishedNotice()) }
+}
+
+private struct TaskFinishedNotice: ViewModifier {
+    @Environment(AppModel.self) private var app
+
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .bottom) {
+            if let notice = app.finishedNotice {
+                HStack(spacing: 14) {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    Text("\(notice.task.title) completed!")
+                        .lineLimit(1)
+                    Button("Undo") {
+                        withAnimation {
+                            app.repo.setTaskDone(notice.task.id, false)
+                            app.finishedNotice = nil
+                        }
+                    }
+                    .fontWeight(.semibold)
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.tint)
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+                .glassEffect(.regular, in: .capsule)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 16)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .task(id: notice.id) {
+                    AccessibilityNotification.Announcement("\(notice.task.title) completed").post()
+                    try? await Task.sleep(for: .seconds(4))
+                    if app.finishedNotice?.id == notice.id {
+                        withAnimation { app.finishedNotice = nil }
+                    }
+                }
+            }
+        }
+        .animation(.smooth, value: app.finishedNotice)
     }
 }

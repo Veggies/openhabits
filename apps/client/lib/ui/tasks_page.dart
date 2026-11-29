@@ -16,6 +16,22 @@ class TasksPage extends StatefulWidget {
 
 class _TasksPageState extends State<TasksPage> {
   bool _matrix = false;
+  bool _showFinished = false;
+
+  void _toggleFinished(bool wide) {
+    if (wide) {
+      setState(() => _showFinished = !_showFinished);
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => Scaffold(
+            appBar: AppBar(title: const Text('Finished tasks')),
+            body: const FinishedTasksPanel(),
+          ),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -28,14 +44,25 @@ class _TasksPageState extends State<TasksPage> {
         ButtonSegment(value: true, label: Text('Matrix')),
       ],
       selected: {_matrix},
-      onSelectionChanged: (s) => setState(() => _matrix = s.first),
+      onSelectionChanged: (s) => setState(() {
+        _matrix = s.first;
+        if (!_matrix) _showFinished = false;
+      }),
     );
+    final panel = wide && _matrix && _showFinished;
     return Scaffold(
       appBar: wide
           ? null
           : AppBar(
               title: picker,
               centerTitle: true,
+              leading: _matrix
+                  ? IconButton(
+                      tooltip: 'Finished tasks',
+                      icon: const Icon(Icons.check_circle_outline),
+                      onPressed: () => _toggleFinished(false),
+                    )
+                  : null,
               actions: [
                 IconButton(
                   tooltip: 'New task',
@@ -50,7 +77,9 @@ class _TasksPageState extends State<TasksPage> {
           if (wide)
             Center(
               child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: _matrix ? 1100 : 760),
+                constraints: BoxConstraints(
+                  maxWidth: !_matrix ? 760 : (panel ? 1400 : 1100),
+                ),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
                   child: Row(
@@ -63,6 +92,20 @@ class _TasksPageState extends State<TasksPage> {
                           ),
                         ),
                       ),
+                      if (_matrix) ...[
+                        panel
+                            ? FilledButton.tonalIcon(
+                                icon: const Icon(Icons.check_circle),
+                                label: const Text('Finished tasks'),
+                                onPressed: () => _toggleFinished(true),
+                              )
+                            : OutlinedButton.icon(
+                                icon: const Icon(Icons.check_circle_outline),
+                                label: const Text('Finished tasks'),
+                                onPressed: () => _toggleFinished(true),
+                              ),
+                        const SizedBox(width: 12),
+                      ],
                       picker,
                       const SizedBox(width: 12),
                       FilledButton.icon(
@@ -75,9 +118,103 @@ class _TasksPageState extends State<TasksPage> {
                 ),
               ),
             ),
-          Expanded(child: _matrix ? const _Matrix() : const _TaskList()),
+          Expanded(
+            child: !_matrix
+                ? const _TaskList()
+                : !panel
+                ? const _Matrix()
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Expanded(child: _Matrix()),
+                      const VerticalDivider(width: 1),
+                      SizedBox(
+                        width: 300,
+                        child: FinishedTasksPanel(
+                          onClose: () => setState(() => _showFinished = false),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
         ],
       ),
+    );
+  }
+}
+
+/// Every finished task, grouped by the day you ticked it off, so you can
+/// bring back one from an earlier day. Today's are also in their boxes.
+/// Beside the matrix on a wide window; its own page on a narrow one.
+class FinishedTasksPanel extends StatelessWidget {
+  final VoidCallback? onClose;
+  const FinishedTasksPanel({super.key, this.onClose});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.outline,
+    );
+    return DataBuilder(
+      builder: (context, _) {
+        final repo = AppScope.of(context).repo;
+        final days = repo.finishedByDay;
+        final today = repo.today;
+        String label(DateTime d) => d == today
+            ? 'Today'
+            : d == DateTime(today.year, today.month, today.day - 1)
+            ? 'Yesterday'
+            : fullDate(d);
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
+          children: [
+            if (onClose != null)
+              Row(
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: Text(
+                        'Finished tasks',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Close finished tasks',
+                    icon: const Icon(Icons.close),
+                    onPressed: onClose,
+                  ),
+                ],
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+              child: Text(
+                days.isEmpty
+                    ? 'Tasks you finish will show up here.'
+                    : 'Click the tick to mark the task as unfinished.',
+                style: muted,
+              ),
+            ),
+            for (final d in days) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 12, 8, 2),
+                child: Text(
+                  label(d.day),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: theme.colorScheme.outline,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              for (final t in d.tasks) TaskTile(task: t, showBox: true),
+            ],
+          ],
+        );
+      },
     );
   }
 }
@@ -386,14 +523,22 @@ extension TaskQuadrantLook on TaskQuadrant {
   };
 }
 
-class _Box extends StatelessWidget {
+class _Box extends StatefulWidget {
   final TaskQuadrant box;
   const _Box({required this.box});
 
   @override
+  State<_Box> createState() => _BoxState();
+}
+
+class _BoxState extends State<_Box> {
+  @override
   Widget build(BuildContext context) {
+    final box = widget.box;
     final theme = Theme.of(context);
-    final tasks = AppScope.of(context).repo.tasksInBox(box);
+    final repo = AppScope.of(context).repo;
+    final tasks = repo.tasksInBox(box);
+    final done = repo.finishedTodayInBox(box);
     final color = box.color;
     // A Material, so the task rows' ink shows on the tinted box.
     return Material(
@@ -451,22 +596,25 @@ class _Box extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: tasks.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: 8),
+              children: [
+                if (tasks.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
                     child: Text(
                       box.hint,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.outline,
                       ),
                     ),
-                  )
-                : ListView(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    children: [
-                      for (final t in tasks) TaskTile(task: t, dense: true),
-                    ],
                   ),
+                for (final t in tasks) TaskTile(task: t, dense: true),
+                // Tasks finished today stay in the box, crossed out, so you
+                // can untick one. Older ones are in Finished tasks.
+                for (final t in done) TaskTile(task: t, dense: true),
+              ],
+            ),
           ),
         ],
       ),
@@ -499,12 +647,39 @@ class TaskTile extends StatelessWidget {
   final TaskItem task;
   final bool dense;
   final bool inToday;
+
+  /// Under a finished task, the box it goes back to (in Finished tasks).
+  final bool showBox;
   const TaskTile({
     super.key,
     required this.task,
     this.dense = false,
     this.inToday = false,
+    this.showBox = false,
   });
+
+  /// Ticks the task off or back on. Ticking it off says so at the bottom,
+  /// with Undo in case it was a slip.
+  void _toggle(BuildContext context, Repo repo) {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.clearSnackBars();
+    repo.setTaskDone(task.id, !task.done);
+    if (task.done) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('${task.title} completed!'),
+        behavior: SnackBarBehavior.floating,
+        width: 420,
+        duration: const Duration(seconds: 4),
+        // With an action it would otherwise stay until dismissed.
+        persist: false,
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () => repo.setTaskDone(task.id, false),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -530,7 +705,7 @@ class TaskTile extends StatelessWidget {
                 ? theme.colorScheme.outline
                 : taskQuadrant(task).color,
           ),
-          onPressed: () => repo.setTaskDone(task.id, !task.done),
+          onPressed: () => _toggle(context, repo),
         ),
         title: Text(
           task.title,
@@ -543,7 +718,25 @@ class TaskTile extends StatelessWidget {
                 )
               : null,
         ),
-        subtitle: due == null
+        subtitle: showBox && task.done
+            ? Row(
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: taskQuadrant(task).color,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    taskQuadrant(task).label,
+                    style: TextStyle(color: theme.colorScheme.outline),
+                  ),
+                ],
+              )
+            : due == null
             ? null
             : Text(
                 due.text,

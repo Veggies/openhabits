@@ -398,6 +398,37 @@ class Repo {
   List<TaskItem> tasksInBox(TaskQuadrant box) =>
       tasks.where((t) => !t.done && taskQuadrant(t) == box).toList();
 
+  /// Tasks in one box of the matrix that were ticked off today, newest
+  /// first. They stay in the box, crossed out, until the day is over; older
+  /// ones are in [finishedByDay].
+  List<TaskItem> finishedTodayInBox(TaskQuadrant box) {
+    final day = today;
+    return tasks
+        .where(
+          (t) =>
+              t.done &&
+              taskQuadrant(t) == box &&
+              t.doneAt != null &&
+              dateOnly(t.doneAt!) == day,
+        )
+        .toList();
+  }
+
+  /// Every finished task, grouped by the day it was ticked off, newest day
+  /// first, for the Finished tasks panel.
+  List<({DateTime day, List<TaskItem> tasks})> get finishedByDay {
+    final groups = <({DateTime day, List<TaskItem> tasks})>[];
+    for (final t in tasksIn(TaskGroup.done)) {
+      final day = dateOnly(t.doneAt ?? t.created);
+      if (groups.isNotEmpty && groups.last.day == day) {
+        groups.last.tasks.add(t);
+      } else {
+        groups.add((day: day, tasks: [t]));
+      }
+    }
+    return groups;
+  }
+
   /// Unfinished tasks due today or overdue, plus the ones ticked off today,
   /// for the Habits tab's Today list.
   List<TaskItem> get tasksForToday {

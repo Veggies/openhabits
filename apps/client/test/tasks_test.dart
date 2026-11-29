@@ -33,9 +33,13 @@ void main() {
     r.setTaskDone(rent, true);
     expect(ids(r.tasksIn(TaskGroup.done)), [rent]);
     expect(r.tasksInBox(TaskQuadrant.doNow), isEmpty);
+    expect(ids(r.finishedTodayInBox(TaskQuadrant.doNow)), [rent]);
+    expect(r.finishedTodayInBox(TaskQuadrant.later), isEmpty);
     expect(ids(r.tasksForToday), [late, rent]);
     r.setTaskDone(rent, false);
     expect(r.tasks.firstWhere((t) => t.id == rent).doneAt, isNull);
+    expect(ids(r.tasksInBox(TaskQuadrant.doNow)), [rent]);
+    expect(r.finishedTodayInBox(TaskQuadrant.doNow), isEmpty);
 
     // Taking the date away moves it to someday.
     r.updateTask(
@@ -53,8 +57,23 @@ void main() {
 
     // The next day, yesterday's finished task drops off Today.
     r.setTaskDone(late, true);
+    expect(ids(r.finishedTodayInBox(TaskQuadrant.later)), [late]);
     now = DateTime(2026, 11, 29, 9);
     expect(ids(r.tasksForToday), [rent]);
+    // It leaves its box on the matrix too, but stays with the finished tasks.
+    expect(r.finishedTodayInBox(TaskQuadrant.later), isEmpty);
+    expect(ids(r.tasksIn(TaskGroup.done)), [late]);
+
+    // Finished tasks groups them by the day they were ticked off.
+    r.setTaskDone(dentist, true);
+    expect(r.finishedByDay.map((g) => g.day), [
+      DateTime(2026, 11, 29),
+      DateTime(2026, 11, 28),
+    ]);
+    expect(r.finishedByDay.map((g) => ids(g.tasks)), [
+      [dentist],
+      [late],
+    ]);
   });
 
   for (final (name, size) in [
@@ -112,6 +131,79 @@ void main() {
       expect(repo.tasks.single.done, isTrue);
       expect(find.text('Learn to juggle'), findsOneWidget); // stays for today
       expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets(
+    'a task finished in the matrix stays there to untick, with Undo',
+    (tester) async {
+      final repo = await pumpApp(tester, const Size(400, 860));
+      repo.addTask('Pay the rent', important: true, urgent: true);
+      await go(tester, 'Tasks');
+      await tester.tap(find.text('Matrix'));
+      await tester.pumpAndSettle();
+
+      // Ticked off, it says so, and Undo brings it back.
+      await tester.tap(find.byTooltip('Mark Pay the rent as done'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pay the rent completed!'), findsOneWidget);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(repo.tasks.single.done, isFalse);
+
+      // The message goes away by itself after a few seconds.
+      await tester.tap(find.byTooltip('Mark Pay the rent as done'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text('Pay the rent completed!'), findsNothing);
+      await tester.tap(find.byTooltip('Mark Pay the rent as not done'));
+      await tester.pumpAndSettle();
+
+      // It stays in its box for the rest of the day, so you can untick it.
+      await tester.tap(find.byTooltip('Mark Pay the rent as done'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pay the rent'), findsOneWidget);
+      await tester.tap(find.byTooltip('Mark Pay the rent as not done'));
+      await tester.pumpAndSettle();
+      expect(repo.tasks.single.done, isFalse);
+    },
+  );
+
+  for (final (name, size) in [
+    ('desktop', const Size(1400, 900)),
+    ('phone', const Size(400, 860)),
+  ]) {
+    testWidgets('$name: an older finished task can be brought back', (
+      tester,
+    ) async {
+      var now = DateTime(2026, 11, 28, 9);
+      final repo = await pumpApp(tester, size, clock: () => now);
+      final id = repo.addTask('Book the flights', important: true);
+      repo.setTaskDone(id, true);
+      now = DateTime(2026, 11, 29, 9);
+      await go(tester, 'Tasks');
+      await tester.tap(find.text('Matrix'));
+      await tester.pumpAndSettle();
+      expect(find.text('Book the flights'), findsNothing); // yesterday's
+
+      if (name == 'desktop') {
+        await tester.tap(find.text('Finished tasks'));
+      } else {
+        await tester.tap(find.byTooltip('Finished tasks'));
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Yesterday'), findsOneWidget);
+      expect(find.text('Plan it'), findsWidgets); // the box it goes back to
+      await tester.tap(find.byTooltip('Mark Book the flights as not done'));
+      await tester.pumpAndSettle();
+      expect(repo.tasks.single.done, isFalse);
+
+      if (name == 'phone') {
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Book the flights'), findsOneWidget); // in its box
     });
   }
 

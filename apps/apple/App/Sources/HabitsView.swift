@@ -132,6 +132,7 @@ struct HabitsView: View {
         .sheet(item: $editing) { target in
             HabitEditor(existing: target.habit)
         }
+        .taskFinishedNotice()
         .sheet(item: $checkIns) { queue in
             SizeCheckInFlow(queue: queue)
         }
