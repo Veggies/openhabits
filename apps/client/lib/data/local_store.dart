@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:core/core.dart';
+import 'package:core/repo.dart' show FieldStore;
 import 'package:flutter/foundation.dart';
 import 'package:sqlite3/sqlite3.dart';
 
@@ -10,7 +11,7 @@ import 'package:sqlite3/sqlite3.dart';
 /// Every row is kept in memory as a field map (habit data is small)
 /// and persisted to SQLite. Local edits are applied immediately and queued
 /// in an outbox until the sync engine delivers them to the server.
-class LocalStore extends ChangeNotifier {
+class LocalStore extends ChangeNotifier implements FieldStore {
   final Database _db;
   final _tables = <String, Map<String, Fields>>{};
   final _hlcs = <(String, String, String), Hlc>{};
@@ -105,14 +106,18 @@ class LocalStore extends ChangeNotifier {
   ].join();
 
   /// A new globally unique row id.
+  @override
   String newId() => _randomId(12);
 
   /// All rows in [table], including deleted ones.
+  @override
   Map<String, Fields> table(String table) => _tables[table] ?? const {};
 
+  @override
   Fields? row(String table, String id) => _tables[table]?[id];
 
   /// Sets [fields] on a row, creating it if needed, and queues the change.
+  @override
   void write(String table, String rowId, Fields fields) {
     if (fields.isEmpty) return;
     reloadIfChangedElsewhere();

@@ -3,12 +3,15 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:core/core.dart';
+import 'package:core/repo.dart' show Repo;
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
 import 'auth/auth_store.dart';
 import 'auth/oidc.dart';
 import 'calendar_feed.dart';
+import 'mcp/mcp_server.dart';
+import 'mcp/user_field_store.dart';
 import 'remote/remote_access.dart';
 import 'settings_store.dart';
 import 'sync_store.dart';
@@ -536,6 +539,101 @@ Handler buildHandler(
       });
     });
 
+  // ---- MCP, for AI tools (see mcp/mcp_server.dart) ----
+
+  /// What the app's MCP settings show: whether it's on, and the remote
+  /// address to give AI tools. Only an address with a real certificate:
+  /// AI tools won't accept this server's own self-signed one.
+  Map<String, Object?> mcpJson(Request r) => {
+    'enabled': settings?.mcpEnabled ?? false,
+    'canChange': userOf(r).isOwner && settings != null,
+    'remoteUrl': switch (settings?.publicUrl ?? publicUrl) {
+      final url? => '$url/mcp',
+      null => null,
+    },
+  };
+
+  router
+    ..get('/mcp-settings', (Request r) => _json(mcpJson(r)))
+    ..put(
+      '/admin/mcp',
+      (Request r) => _ownerOnly(r, () async {
+        if (settings == null) return _jsonError(404, 'Not available.');
+        final b = await body(r);
+        settings.mcpEnabled = b['enabled'] == true;
+        return _json(mcpJson(r));
+      }),
+    )
+    ..get(
+      '/api-keys',
+      (Request r) => _json({'keys': auth.apiKeysFor(userOf(r).id)}),
+    )
+    ..post('/api-keys', (Request r) async {
+      final b = await body(r);
+      final days = b['expiresInDays'];
+      if (days != null && (days is! int || days < 1 || days > 3660)) {
+        return _jsonError(400, 'Choose an expiry between 1 and 3660 days.');
+      }
+      final made = auth.createApiKey(
+        userOf(r).id,
+        name: b['name'] as String? ?? '',
+        access: b['access'] as String? ?? '',
+        expiresIn: days == null ? null : Duration(days: days as int),
+      );
+      return _json({'key': made.key, ...made.info});
+    })
+    ..delete('/api-keys/<id>', (Request r, String id) {
+      if (!auth.revokeApiKey(userOf(r).id, id)) {
+        return _jsonError(404, "That key doesn't exist anymore.");
+      }
+      return _json({'ok': true});
+    })
+    // The MCP endpoint itself. It has its own sign-in: an API key, never a
+    // device's session token. Streamable HTTP, answering each request with
+    // plain JSON; there's nothing to stream, so GET has no event stream.
+    ..post('/mcp', (Request r) async {
+      if (settings?.mcpEnabled != true) {
+        return _jsonError(404, 'The MCP server is turned off.');
+      }
+      // Browsers send an Origin; AI tools don't. A page on another site
+      // has no business here (it's how DNS rebinding attacks start).
+      final origin = r.headers['origin'];
+      if (origin != null && Uri.tryParse(origin)?.host != r.requestedUri.host) {
+        return _jsonError(403, 'Requests from web pages aren\'t allowed.');
+      }
+      final key = _bearer(r);
+      final access = key == null ? null : auth.userForApiKey(key);
+      if (access == null) {
+        return Response.unauthorized(
+          jsonEncode({
+            'error':
+                'Send an OpenHabits API key as "Authorization: Bearer <key>". '
+                'You can make one in the app, under Settings › MCP Server.',
+          }),
+          headers: {
+            'content-type': 'application/json',
+            'www-authenticate': 'Bearer realm="OpenHabits"',
+          },
+        );
+      }
+      final message = jsonDecode(await readLimited(r));
+      if (message is List) {
+        return _json({
+          'jsonrpc': '2.0',
+          'id': null,
+          'error': {'code': -32600, 'message': 'Send one message at a time.'},
+        });
+      }
+      final answer = handleMcpMessage(
+        message,
+        repo: () => Repo(UserFieldStore(store, access.user.id)),
+        canWrite: access.canWrite,
+      );
+      return answer == null ? Response(202) : _json(answer);
+    })
+    ..get('/mcp', (Request _) => _methodNotAllowed())
+    ..delete('/mcp', (Request _) => _methodNotAllowed());
+
   return const Pipeline()
       .addMiddleware(_identify(serverId))
       .addMiddleware(_errors())
@@ -567,7 +665,10 @@ Middleware _authenticate(AuthStore auth) =>
     (inner) => (request) {
       final path = request.url.path;
       // Calendar links carry their own secret; see /calendar/<file>.
-      if (_publicPaths.contains(path) || path.startsWith('calendar/')) {
+      // MCP checks its own API keys; see /mcp.
+      if (_publicPaths.contains(path) ||
+          path.startsWith('calendar/') ||
+          path == 'mcp') {
         return inner(request);
       }
       final token = _bearer(request);
@@ -621,6 +722,12 @@ Future<Response> _ownerOnly(
   }
   return await action();
 }
+
+Response _methodNotAllowed() => Response(
+  405,
+  body: jsonEncode({'error': 'Use POST.'}),
+  headers: {'content-type': 'application/json', 'allow': 'POST'},
+);
 
 Response _json(Object body) => Response.ok(
   jsonEncode(body),
