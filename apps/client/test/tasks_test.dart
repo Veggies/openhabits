@@ -33,13 +33,13 @@ void main() {
     r.setTaskDone(rent, true);
     expect(ids(r.tasksIn(TaskGroup.done)), [rent]);
     expect(r.tasksInBox(TaskQuadrant.doNow), isEmpty);
-    expect(ids(r.finishedInBox(TaskQuadrant.doNow)), [rent]);
-    expect(r.finishedInBox(TaskQuadrant.later), isEmpty);
+    expect(ids(r.finishedTodayInBox(TaskQuadrant.doNow)), [rent]);
+    expect(r.finishedTodayInBox(TaskQuadrant.later), isEmpty);
     expect(ids(r.tasksForToday), [late, rent]);
     r.setTaskDone(rent, false);
     expect(r.tasks.firstWhere((t) => t.id == rent).doneAt, isNull);
     expect(ids(r.tasksInBox(TaskQuadrant.doNow)), [rent]);
-    expect(r.finishedInBox(TaskQuadrant.doNow), isEmpty);
+    expect(r.finishedTodayInBox(TaskQuadrant.doNow), isEmpty);
 
     // Taking the date away moves it to someday.
     r.updateTask(
@@ -57,8 +57,12 @@ void main() {
 
     // The next day, yesterday's finished task drops off Today.
     r.setTaskDone(late, true);
+    expect(ids(r.finishedTodayInBox(TaskQuadrant.later)), [late]);
     now = DateTime(2026, 11, 29, 9);
     expect(ids(r.tasksForToday), [rent]);
+    // It leaves its box on the matrix too, but stays with the finished tasks.
+    expect(r.finishedTodayInBox(TaskQuadrant.later), isEmpty);
+    expect(ids(r.tasksIn(TaskGroup.done)), [late]);
   });
 
   for (final (name, size) in [
@@ -132,13 +136,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Pay the rent'), findsNothing);
 
-    await tester.tap(find.text('Show finished (1)'));
+    await tester.tap(find.text('Show finished today (1)'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Mark Pay the rent as not done'));
     await tester.pumpAndSettle();
     expect(repo.tasks.single.done, isFalse);
-    expect(find.text('Show finished (1)'), findsNothing);
+    expect(find.text('Show finished today (1)'), findsNothing);
     expect(find.text('Pay the rent'), findsOneWidget);
+  });
+
+  testWidgets('an older finished task can be brought back from the matrix', (
+    tester,
+  ) async {
+    final repo = await pumpApp(tester, const Size(400, 860));
+    final id = repo.addTask('Book the flights', important: true);
+    repo.setTaskDone(id, true);
+    await go(tester, 'Tasks');
+    await tester.tap(find.text('Matrix'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Finished tasks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Mark Book the flights as not done'));
+    await tester.pumpAndSettle();
+    expect(repo.tasks.single.done, isFalse);
+    expect(find.text('Book the flights'), findsNothing); // gone from this list
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Book the flights'), findsOneWidget); // back in its box
   });
 
   for (final (name, size) in [

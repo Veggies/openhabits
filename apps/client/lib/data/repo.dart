@@ -398,10 +398,21 @@ class Repo {
   List<TaskItem> tasksInBox(TaskQuadrant box) =>
       tasks.where((t) => !t.done && taskQuadrant(t) == box).toList();
 
-  /// Finished tasks in one box of the matrix, newest first, so you can bring
-  /// one back if you ticked it off by mistake.
-  List<TaskItem> finishedInBox(TaskQuadrant box) =>
-      tasks.where((t) => t.done && taskQuadrant(t) == box).toList();
+  /// Tasks in one box of the matrix that were ticked off today, newest
+  /// first, so you can bring one back if you ticked it by mistake. Older ones
+  /// are with the rest of the finished tasks (`tasksIn(TaskGroup.done)`).
+  List<TaskItem> finishedTodayInBox(TaskQuadrant box) {
+    final day = today;
+    return tasks
+        .where(
+          (t) =>
+              t.done &&
+              taskQuadrant(t) == box &&
+              t.doneAt != null &&
+              dateOnly(t.doneAt!) == day,
+        )
+        .toList();
+  }
 
   /// Unfinished tasks due today or overdue, plus the ones ticked off today,
   /// for the Habits tab's Today list.

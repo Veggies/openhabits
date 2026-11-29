@@ -20,6 +20,7 @@ struct TasksView: View {
     @Environment(AppModel.self) private var app
     @AppStorage("tasksLayout") private var layout = TasksLayout.list
     @State private var editing: TaskDraft?
+    @State private var showingFinished = false
 
     private var picker: some View {
         Picker("Show as", selection: $layout) {
@@ -36,6 +37,10 @@ struct TasksView: View {
             HStack(alignment: .firstTextBaseline, spacing: 16) {
                 Text("Tasks").font(.largeTitle.bold())
                 Spacer()
+                if layout == .matrix {
+                    Button("Finished Tasks", systemImage: "checkmark.circle") { showingFinished = true }
+                        .controlSize(.large)
+                }
                 picker
                 Button("New Task", systemImage: "plus") { editing = TaskDraft() }
                     .buttonStyle(.glassProminent)
@@ -54,6 +59,11 @@ struct TasksView: View {
         .inlineTitle()
         #if os(iOS)
         .toolbar {
+            if layout == .matrix {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Finished Tasks", systemImage: "checkmark.circle") { showingFinished = true }
+                }
+            }
             ToolbarItem(placement: .principal) { picker }
             ToolbarItem(placement: .primaryAction) {
                 Button("New Task", systemImage: "plus") { editing = TaskDraft() }
@@ -61,6 +71,41 @@ struct TasksView: View {
         }
         #endif
         .sheet(item: $editing) { TaskEditor(draft: $0) }
+        .sheet(isPresented: $showingFinished) { FinishedTasksSheet() }
+    }
+}
+
+/// Every finished task, newest first, from the matrix: the boxes only keep
+/// today's, so this is where you go to bring back an older one.
+private struct FinishedTasksSheet: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    @State private var editing: TaskDraft?
+
+    var body: some View {
+        let done = app.repo.tasks(in: .done)
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(done) { TaskRow(task: $0, editing: $editing) }
+                } footer: {
+                    Text(done.isEmpty
+                        ? "Tasks you tick off will show up here, in case you need to bring one back."
+                        : "Tap the tick next to a task to put it back on your list.")
+                }
+            }
+            .groupedList()
+            .animation(.default, value: done.map(\.id))
+            .navigationTitle("Finished Tasks")
+            .inlineTitle()
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            .sheet(item: $editing) { TaskEditor(draft: $0) }
+        }
+        #if os(macOS)
+        .frame(minWidth: 400, minHeight: 420)
+        #endif
     }
 }
 
@@ -194,7 +239,7 @@ private struct QuadrantBox: View {
 
     var body: some View {
         let tasks = app.repo.tasks(in: box)
-        let done = app.repo.finishedTasks(in: box)
+        let done = app.repo.finishedToday(in: box)
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 Image(systemName: box.symbol)
@@ -226,15 +271,16 @@ private struct QuadrantBox: View {
                     ForEach(tasks) { task in
                         MatrixTaskRow(task: task, color: box.color, editing: $editing)
                     }
-                    // Finished tasks stay out of the way, like in the list,
-                    // but you can open them up to bring one back.
+                    // Tasks finished today stay out of the way, but you can
+                    // open them up to bring one back. Older ones are under
+                    // Finished Tasks.
                     if !done.isEmpty {
                         if showingDone {
                             ForEach(done) { task in
                                 MatrixTaskRow(task: task, color: box.color, editing: $editing)
                             }
                         }
-                        Button(showingDone ? "Hide Finished" : "Show Finished (\(done.count))") {
+                        Button(showingDone ? "Hide Finished Today" : "Show Finished Today (\(done.count))") {
                             withAnimation { showingDone.toggle() }
                         }
                         .font(.caption.weight(.medium))

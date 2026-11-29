@@ -36,6 +36,7 @@ class _TasksPageState extends State<TasksPage> {
           : AppBar(
               title: picker,
               centerTitle: true,
+              leading: _matrix ? const _FinishedButton() : null,
               actions: [
                 IconButton(
                   tooltip: 'New task',
@@ -63,6 +64,10 @@ class _TasksPageState extends State<TasksPage> {
                           ),
                         ),
                       ),
+                      if (_matrix) ...[
+                        const _FinishedButton(wide: true),
+                        const SizedBox(width: 12),
+                      ],
                       picker,
                       const SizedBox(width: 12),
                       FilledButton.icon(
@@ -77,6 +82,70 @@ class _TasksPageState extends State<TasksPage> {
             ),
           Expanded(child: _matrix ? const _Matrix() : const _TaskList()),
         ],
+      ),
+    );
+  }
+}
+
+/// Opens every finished task, from the matrix: the boxes only keep today's.
+class _FinishedButton extends StatelessWidget {
+  final bool wide;
+  const _FinishedButton({this.wide = false});
+
+  void _open(BuildContext context) => Navigator.of(context)
+      .push(MaterialPageRoute<void>(builder: (_) => const FinishedTasksPage()));
+
+  @override
+  Widget build(BuildContext context) => wide
+      ? OutlinedButton.icon(
+          icon: const Icon(Icons.check_circle_outline),
+          label: const Text('Finished tasks'),
+          onPressed: () => _open(context),
+        )
+      : IconButton(
+          tooltip: 'Finished tasks',
+          icon: const Icon(Icons.check_circle_outline),
+          onPressed: () => _open(context),
+        );
+}
+
+/// Every finished task, newest first, so you can bring back an older one.
+class FinishedTasksPage extends StatelessWidget {
+  const FinishedTasksPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Finished tasks')),
+      body: DataBuilder(
+        builder: (context, _) {
+          final done = AppScope.of(context).repo.tasksIn(TaskGroup.done);
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  for (final t in done) TaskTile(task: t),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: Text(
+                      done.isEmpty
+                          ? 'Tasks you tick off will show up here, in case '
+                                'you need to bring one back.'
+                          : 'Tap the tick next to a task to put it back on '
+                                'your list.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.outline,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -403,7 +472,7 @@ class _BoxState extends State<_Box> {
     final theme = Theme.of(context);
     final repo = AppScope.of(context).repo;
     final tasks = repo.tasksInBox(box);
-    final done = repo.finishedInBox(box);
+    final done = repo.finishedTodayInBox(box);
     final color = box.color;
     // A Material, so the task rows' ink shows on the tinted box.
     return Material(
@@ -475,8 +544,9 @@ class _BoxState extends State<_Box> {
                     ),
                   ),
                 for (final t in tasks) TaskTile(task: t, dense: true),
-                // Finished tasks stay out of the way, like in the list, but
-                // you can open them up to bring one back.
+                // Tasks finished today stay out of the way, but you can open
+                // them up to bring one back. Older ones are under Finished
+                // tasks.
                 if (done.isNotEmpty) ...[
                   if (_showDone)
                     for (final t in done) TaskTile(task: t, dense: true),
@@ -487,8 +557,8 @@ class _BoxState extends State<_Box> {
                       onPressed: () => setState(() => _showDone = !_showDone),
                       child: Text(
                         _showDone
-                            ? 'Hide finished'
-                            : 'Show finished (${done.length})',
+                            ? 'Hide finished today'
+                            : 'Show finished today (${done.length})',
                       ),
                     ),
                   ),

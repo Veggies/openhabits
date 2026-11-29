@@ -379,13 +379,13 @@ func daysOffCases() throws -> [JSONValue] { try fixture("days_off.json")["cases"
         r.setTaskDone(rent, true)
         #expect(r.tasks(in: .done).map(\.id) == [rent])
         #expect(r.tasks(in: .doNow).isEmpty)
-        #expect(r.finishedTasks(in: .doNow).map(\.id) == [rent])  // still there to bring back
-        #expect(r.finishedTasks(in: .later).isEmpty)
+        #expect(r.finishedToday(in: .doNow).map(\.id) == [rent])  // still there to bring back
+        #expect(r.finishedToday(in: .later).isEmpty)
         #expect(r.tasksForToday.map(\.id) == [late, rent])  // still shows today, after the rest
         r.setTaskDone(rent, false)
         #expect(r.tasks.first { $0.id == rent }?.doneAt == nil)
         #expect(r.tasks(in: .doNow).map(\.id) == [rent])
-        #expect(r.finishedTasks(in: .doNow).isEmpty)
+        #expect(r.finishedToday(in: .doNow).isEmpty)
 
         // Taking the date away moves it to someday.
         r.updateTask(dentist, title: "Call the dentist", due: nil, important: false, urgent: true)
@@ -397,8 +397,12 @@ func daysOffCases() throws -> [JSONValue] { try fixture("days_off.json")["cases"
 
         // The next day, yesterday's finished task drops off Today.
         r.setTaskDone(late, true)
+        #expect(r.finishedToday(in: .later).map(\.id) == [late])
         now = Days.add(today, 1).addingTimeInterval(9 * 3600)
         #expect(r.tasksForToday.map(\.id) == [rent])  // due yesterday, so overdue now
+        // It leaves its box on the matrix too, but stays with the finished tasks.
+        #expect(r.finishedToday(in: .later).isEmpty)
+        #expect(r.tasks(in: .done).map(\.id) == [late])
     }
 }
 
