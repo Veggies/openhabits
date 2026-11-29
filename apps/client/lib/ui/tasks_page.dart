@@ -386,14 +386,24 @@ extension TaskQuadrantLook on TaskQuadrant {
   };
 }
 
-class _Box extends StatelessWidget {
+class _Box extends StatefulWidget {
   final TaskQuadrant box;
   const _Box({required this.box});
 
   @override
+  State<_Box> createState() => _BoxState();
+}
+
+class _BoxState extends State<_Box> {
+  bool _showDone = false;
+
+  @override
   Widget build(BuildContext context) {
+    final box = widget.box;
     final theme = Theme.of(context);
-    final tasks = AppScope.of(context).repo.tasksInBox(box);
+    final repo = AppScope.of(context).repo;
+    final tasks = repo.tasksInBox(box);
+    final done = repo.finishedInBox(box);
     final color = box.color;
     // A Material, so the task rows' ink shows on the tinted box.
     return Material(
@@ -451,22 +461,40 @@ class _Box extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: tasks.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: 8),
+              children: [
+                if (tasks.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
                     child: Text(
                       box.hint,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.outline,
                       ),
                     ),
-                  )
-                : ListView(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    children: [
-                      for (final t in tasks) TaskTile(task: t, dense: true),
-                    ],
                   ),
+                for (final t in tasks) TaskTile(task: t, dense: true),
+                // Finished tasks stay out of the way, like in the list, but
+                // you can open them up to bring one back.
+                if (done.isNotEmpty) ...[
+                  if (_showDone)
+                    for (final t in done) TaskTile(task: t, dense: true),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      style: TextButton.styleFrom(foregroundColor: color),
+                      onPressed: () => setState(() => _showDone = !_showDone),
+                      child: Text(
+                        _showDone
+                            ? 'Hide finished'
+                            : 'Show finished (${done.length})',
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
         ],
       ),

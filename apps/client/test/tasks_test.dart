@@ -33,9 +33,13 @@ void main() {
     r.setTaskDone(rent, true);
     expect(ids(r.tasksIn(TaskGroup.done)), [rent]);
     expect(r.tasksInBox(TaskQuadrant.doNow), isEmpty);
+    expect(ids(r.finishedInBox(TaskQuadrant.doNow)), [rent]);
+    expect(r.finishedInBox(TaskQuadrant.later), isEmpty);
     expect(ids(r.tasksForToday), [late, rent]);
     r.setTaskDone(rent, false);
     expect(r.tasks.firstWhere((t) => t.id == rent).doneAt, isNull);
+    expect(ids(r.tasksInBox(TaskQuadrant.doNow)), [rent]);
+    expect(r.finishedInBox(TaskQuadrant.doNow), isEmpty);
 
     // Taking the date away moves it to someday.
     r.updateTask(
@@ -114,6 +118,28 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('a task finished in the matrix can be brought back', (
+    tester,
+  ) async {
+    final repo = await pumpApp(tester, const Size(400, 860));
+    repo.addTask('Pay the rent', important: true, urgent: true);
+    await go(tester, 'Tasks');
+    await tester.tap(find.text('Matrix'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Mark Pay the rent as done'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pay the rent'), findsNothing);
+
+    await tester.tap(find.text('Show finished (1)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Mark Pay the rent as not done'));
+    await tester.pumpAndSettle();
+    expect(repo.tasks.single.done, isFalse);
+    expect(find.text('Show finished (1)'), findsNothing);
+    expect(find.text('Pay the rent'), findsOneWidget);
+  });
 
   for (final (name, size) in [
     ('desktop', const Size(1400, 900)),

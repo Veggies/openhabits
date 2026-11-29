@@ -379,9 +379,13 @@ func daysOffCases() throws -> [JSONValue] { try fixture("days_off.json")["cases"
         r.setTaskDone(rent, true)
         #expect(r.tasks(in: .done).map(\.id) == [rent])
         #expect(r.tasks(in: .doNow).isEmpty)
+        #expect(r.finishedTasks(in: .doNow).map(\.id) == [rent])  // still there to bring back
+        #expect(r.finishedTasks(in: .later).isEmpty)
         #expect(r.tasksForToday.map(\.id) == [late, rent])  // still shows today, after the rest
         r.setTaskDone(rent, false)
         #expect(r.tasks.first { $0.id == rent }?.doneAt == nil)
+        #expect(r.tasks(in: .doNow).map(\.id) == [rent])
+        #expect(r.finishedTasks(in: .doNow).isEmpty)
 
         // Taking the date away moves it to someday.
         r.updateTask(dentist, title: "Call the dentist", due: nil, important: false, urgent: true)

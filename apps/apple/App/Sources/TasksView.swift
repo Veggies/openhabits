@@ -190,9 +190,11 @@ private struct QuadrantBox: View {
     @Environment(AppModel.self) private var app
     let box: TaskQuadrant
     @Binding var editing: TaskDraft?
+    @State private var showingDone = false
 
     var body: some View {
         let tasks = app.repo.tasks(in: box)
+        let done = app.repo.finishedTasks(in: box)
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 Image(systemName: box.symbol)
@@ -213,22 +215,37 @@ private struct QuadrantBox: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
 
-            if tasks.isEmpty {
-                Text(box.hint)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 12)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        ForEach(tasks) { task in
-                            MatrixTaskRow(task: task, color: box.color, editing: $editing)
-                        }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if tasks.isEmpty {
+                        Text(box.hint)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .padding(.bottom, 6)
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 8)
+                    ForEach(tasks) { task in
+                        MatrixTaskRow(task: task, color: box.color, editing: $editing)
+                    }
+                    // Finished tasks stay out of the way, like in the list,
+                    // but you can open them up to bring one back.
+                    if !done.isEmpty {
+                        if showingDone {
+                            ForEach(done) { task in
+                                MatrixTaskRow(task: task, color: box.color, editing: $editing)
+                            }
+                        }
+                        Button(showingDone ? "Hide Finished" : "Show Finished (\(done.count))") {
+                            withAnimation { showingDone.toggle() }
+                        }
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(box.color)
+                        .buttonStyle(.borderless)
+                        .padding(.vertical, 5)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 8)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -253,7 +270,11 @@ private struct MatrixTaskRow: View {
                 editing = TaskDraft(task)
             } label: {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(task.title).font(.subheadline).lineLimit(2)
+                    Text(task.title)
+                        .font(.subheadline)
+                        .lineLimit(2)
+                        .strikethrough(task.done)
+                        .foregroundStyle(task.done ? .secondary : .primary)
                     if let due = dueText(task, today: repo.today) {
                         Text(due.text).font(.caption2).foregroundStyle(due.overdue ? .red : .secondary)
                     }

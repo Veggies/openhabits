@@ -429,6 +429,12 @@ public final class Repo {
         tasks.filter { !$0.done && taskQuadrant($0) == quadrant }
     }
 
+    /// Finished tasks in one box of the matrix, newest first, so you can
+    /// bring one back if you ticked it off by mistake.
+    public func finishedTasks(in quadrant: TaskQuadrant) -> [TaskItem] {
+        tasks.filter { $0.done && taskQuadrant($0) == quadrant }
+    }
+
     /// Unfinished tasks due today or overdue, plus the ones ticked off
     /// today, for the Habits tab's Today list.
     public var tasksForToday: [TaskItem] {
