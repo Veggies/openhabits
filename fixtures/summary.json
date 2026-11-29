@@ -1,5 +1,5 @@
 {
- "about": "What `openhabits summary` prints for these stored rows, on 'today' at 'hour' o'clock local time. Both apps must print the same, apart from 'generatedAt'. Times are kept away from midnight so the days come out the same in any time zone from about UTC-8 to UTC+8. Times with more than millisecond precision print to the millisecond in both.",
+ "about": "What `openhabits summary` prints for these stored rows, on 'today' at 'hour' o'clock local time. Both apps must print the same, apart from 'generatedAt'. Times are local wall-clock times, without a Z: the tests turn them into UTC as they load the rows and the expected summary, so the days come out the same in every time zone. Times with more than millisecond precision print to the millisecond in both.",
  "today": "2026-11-28",
  "hour": 20,
  "rows": [
@@ -22,7 +22,7 @@
     "identity": "a reader",
     "time": "21:00",
     "location": "the armchair",
-    "createdAt": "2026-10-19T12:00:00.000Z",
+    "createdAt": "2026-10-19T12:00:00.000",
     "sizeHistory": [
      {
       "text": "Read one page",
@@ -48,7 +48,7 @@
      5
     ],
     "twoMinute": "Put on my gym clothes",
-    "createdAt": "2026-10-29T12:00:00.000Z"
+    "createdAt": "2026-10-29T12:00:00.000"
    }
   },
   {
@@ -59,7 +59,7 @@
     "order": 3,
     "kind": "quit",
     "invisible": "Charge my phone outside the bedroom",
-    "createdAt": "2026-11-18T12:00:00.000Z"
+    "createdAt": "2026-11-18T12:00:00.000"
    }
   },
   {
@@ -69,7 +69,7 @@
     "name": "Floss",
     "order": 4,
     "archived": true,
-    "createdAt": "2026-08-30T12:00:00.000Z"
+    "createdAt": "2026-08-30T12:00:00.000"
    }
   },
   {
@@ -346,7 +346,7 @@
    "table": "focus_sessions",
    "id": "f1",
    "fields": {
-    "start": "2026-11-28T15:00:00.000Z",
+    "start": "2026-11-28T15:00:00.000",
     "minutes": 25,
     "habitId": "read"
    }
@@ -355,7 +355,7 @@
    "table": "focus_sessions",
    "id": "f2",
    "fields": {
-    "start": "2026-11-26T15:00:00.000Z",
+    "start": "2026-11-26T15:00:00.000",
     "minutes": 25,
     "habitId": null
    }
@@ -364,7 +364,7 @@
    "table": "focus_sessions",
    "id": "f3",
    "fields": {
-    "start": "2026-11-08T15:00:00.000Z",
+    "start": "2026-11-08T15:00:00.000",
     "minutes": 25
    }
   },
@@ -386,7 +386,7 @@
     "important": true,
     "urgent": true,
     "done": false,
-    "created": "2026-11-25T15:00:00.000Z"
+    "created": "2026-11-25T15:00:00.000"
    }
   },
   {
@@ -397,7 +397,7 @@
     "due": "2026-12-04",
     "important": true,
     "done": false,
-    "created": "2026-11-25T15:01:00.000Z"
+    "created": "2026-11-25T15:01:00.000"
    }
   },
   {
@@ -406,7 +406,7 @@
    "fields": {
     "title": "Learn to juggle",
     "done": false,
-    "created": "2026-11-25T15:02:00.000Z"
+    "created": "2026-11-25T15:02:00.000"
    }
   },
   {
@@ -415,8 +415,8 @@
    "fields": {
     "title": "Book the flights",
     "done": true,
-    "doneAt": "2026-11-26T15:00:00.000Z",
-    "created": "2026-11-19T15:00:00.000Z"
+    "doneAt": "2026-11-26T15:00:00.000",
+    "created": "2026-11-19T15:00:00.000"
    }
   },
   {
@@ -425,8 +425,8 @@
    "fields": {
     "title": "Finished long ago",
     "done": true,
-    "doneAt": "2026-10-29T15:00:00.000Z",
-    "created": "2026-10-19T15:00:00.000Z"
+    "doneAt": "2026-10-29T15:00:00.000",
+    "created": "2026-10-19T15:00:00.000"
    }
   },
   {
@@ -435,8 +435,8 @@
    "fields": {
     "title": "Water the plants",
     "done": true,
-    "doneAt": "2026-11-27T15:00:00.123456Z",
-    "created": "2026-11-20T15:00:00.000Z"
+    "doneAt": "2026-11-27T15:00:00.123456",
+    "created": "2026-11-20T15:00:00.000"
    }
   }
  ],
@@ -793,7 +793,7 @@
    {
     "box": "Later",
     "done": true,
-    "doneAt": "2026-11-27T15:00:00.123Z",
+    "doneAt": "2026-11-27T15:00:00.123",
     "due": null,
     "id": "t6",
     "important": false,
@@ -804,7 +804,7 @@
    {
     "box": "Later",
     "done": true,
-    "doneAt": "2026-11-26T15:00:00.000Z",
+    "doneAt": "2026-11-26T15:00:00.000",
     "due": null,
     "id": "t4",
     "important": false,

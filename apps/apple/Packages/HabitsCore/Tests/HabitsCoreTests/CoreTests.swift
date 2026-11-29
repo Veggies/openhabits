@@ -420,7 +420,7 @@ func daysOffCases() throws -> [JSONValue] { try fixture("days_off.json")["cases"
         let store = try LocalStore()
         for row in f["rows"]!.array! {
             let o = row.object!
-            store.write(o["table"]!.string!, o["id"]!.string!, o["fields"]!.object!)
+            store.write(o["table"]!.string!, o["id"]!.string!, storedTimes(o["fields"]!).object!)
         }
         var got = Repo(store: store, clock: { now }).summary.object!
         got["generatedAt"] = nil
@@ -429,7 +429,29 @@ func daysOffCases() throws -> [JSONValue] { try fixture("days_off.json")["cases"
             e.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
             print("SUMMARY>>" + String(decoding: try e.encode(JSONValue.object(got)), as: UTF8.self) + "<<SUMMARY")
         }
-        #expect(JSONValue.object(got) == f["summary"])
+        #expect(JSONValue.object(got) == storedTimes(f["summary"]!))
+    }
+
+    /// summary.json writes times as local wall-clock times
+    /// ("2026-11-28T15:00" without a Z), so it means the same in every time
+    /// zone. Stored times are UTC, so this turns each one into UTC, keeping
+    /// its fractional seconds as written. Matches `storedTimes` in
+    /// summary_test.dart.
+    func storedTimes(_ value: JSONValue) -> JSONValue {
+        switch value {
+        case .string(let s):
+            guard let m = s.wholeMatch(of: /(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d+)?/) else { return value }
+            let f = DateFormatter()
+            f.locale = Locale(identifier: "en_US_POSIX")
+            f.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
+            f.timeZone = .current
+            guard let date = f.date(from: String(m.1)) else { return value }
+            f.timeZone = TimeZone(identifier: "UTC")
+            return .string(f.string(from: date) + String(m.2 ?? "") + "Z")
+        case .object(let o): return .object(o.mapValues(storedTimes))
+        case .array(let a): return .array(a.map(storedTimes))
+        default: return value
+        }
     }
 
     @Test func summarisesHabitsTasksAndReviews() throws {
