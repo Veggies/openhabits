@@ -430,8 +430,8 @@ public final class Repo {
     }
 
     /// Tasks in one box of the matrix that were ticked off today, newest
-    /// first, so you can bring one back if you ticked it by mistake. Older
-    /// ones are with the rest of the finished tasks (`tasks(in: .done)`).
+    /// first. They stay in the box, crossed out, until the day is over;
+    /// older ones are in `finishedByDay`.
     public func finishedToday(in quadrant: TaskQuadrant) -> [TaskItem] {
         let day = today
         return tasks.filter {
@@ -447,6 +447,21 @@ public final class Repo {
             if $0.done { return $0.doneAt.map { Days.start($0) == day } ?? false }
             return taskGroup($0, today: day) == .today
         }
+    }
+
+    /// Every finished task, grouped by the day it was ticked off, newest
+    /// day first, for the Finished Tasks panel.
+    public var finishedByDay: [(day: Date, tasks: [TaskItem])] {
+        var groups: [(day: Date, tasks: [TaskItem])] = []
+        for t in tasks(in: .done) {  // already newest first
+            let day = Days.start(t.doneAt ?? t.created)
+            if groups.last?.day == day {
+                groups[groups.count - 1].tasks.append(t)
+            } else {
+                groups.append((day, [t]))
+            }
+        }
+        return groups
     }
 
     @discardableResult

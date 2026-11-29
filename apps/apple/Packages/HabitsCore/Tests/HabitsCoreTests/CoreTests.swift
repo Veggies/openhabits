@@ -403,6 +403,11 @@ func daysOffCases() throws -> [JSONValue] { try fixture("days_off.json")["cases"
         // It leaves its box on the matrix too, but stays with the finished tasks.
         #expect(r.finishedToday(in: .later).isEmpty)
         #expect(r.tasks(in: .done).map(\.id) == [late])
+
+        // Finished Tasks groups them by the day they were ticked off.
+        r.setTaskDone(dentist, true)
+        #expect(r.finishedByDay.map(\.day) == [r.today, today])
+        #expect(r.finishedByDay.map { $0.tasks.map(\.id) } == [[dentist], [late]])
     }
 }
 

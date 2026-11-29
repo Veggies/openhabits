@@ -73,6 +73,8 @@ final class AppModel {
     let reminders: Reminders
 
     var tab: AppTab = .habits
+    /// The task you just ticked off, while its "completed" message shows.
+    var finishedNotice: FinishedNotice?
     #if os(macOS)
     /// The Mac window's tab, and the habit shown in Today's preview panel.
     var macTab: MacTab = .today
