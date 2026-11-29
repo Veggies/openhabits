@@ -163,7 +163,7 @@ class FinishedTasksPanel extends StatelessWidget {
         final today = repo.today;
         String label(DateTime d) => d == today
             ? 'Today'
-            : d == today.subtract(const Duration(days: 1))
+            : d == DateTime(today.year, today.month, today.day - 1)
             ? 'Yesterday'
             : fullDate(d);
         return ListView(
@@ -662,7 +662,7 @@ class TaskTile extends StatelessWidget {
   /// with Undo in case it was a slip.
   void _toggle(BuildContext context, Repo repo) {
     final messenger = ScaffoldMessenger.of(context);
-    messenger.hideCurrentSnackBar();
+    messenger.clearSnackBars();
     repo.setTaskDone(task.id, !task.done);
     if (task.done) return;
     messenger.showSnackBar(
@@ -671,6 +671,8 @@ class TaskTile extends StatelessWidget {
         behavior: SnackBarBehavior.floating,
         width: 420,
         duration: const Duration(seconds: 4),
+        // With an action it would otherwise stay until dismissed.
+        persist: false,
         action: SnackBarAction(
           label: 'Undo',
           onPressed: () => repo.setTaskDone(task.id, false),

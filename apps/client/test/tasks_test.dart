@@ -151,6 +151,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(repo.tasks.single.done, isFalse);
 
+      // The message goes away by itself after a few seconds.
+      await tester.tap(find.byTooltip('Mark Pay the rent as done'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text('Pay the rent completed!'), findsNothing);
+      await tester.tap(find.byTooltip('Mark Pay the rent as not done'));
+      await tester.pumpAndSettle();
+
       // It stays in its box for the rest of the day, so you can untick it.
       await tester.tap(find.byTooltip('Mark Pay the rent as done'));
       await tester.pumpAndSettle();
