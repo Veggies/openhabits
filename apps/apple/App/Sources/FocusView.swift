@@ -686,7 +686,7 @@ private struct RewardEditor: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("What you'll enjoy", text: $draft.name, prompt: Text("An episode of a show"))
+                    HintField("What you'll enjoy, e.g. An episode of a show", text: $draft.name)
                 }
                 Section {
                     LabeledContent("Price") {
