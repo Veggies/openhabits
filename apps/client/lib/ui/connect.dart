@@ -1,16 +1,8 @@
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../data/sync_engine.dart';
 import 'common.dart';
-
-/// Phones can scan pairing QR codes; computers type the code instead.
-bool get canScanQr =>
-    !kIsWeb &&
-    (defaultTargetPlatform == TargetPlatform.iOS ||
-        defaultTargetPlatform == TargetPlatform.android);
 
 /// The text inside a pairing QR code. Besides the one-time code it carries
 /// the server's remote address and certificate fingerprint, so a phone
@@ -170,53 +162,6 @@ class _ConnectFormState extends State<ConnectForm> {
     widget.onSignedIn(await _sync.signInWithOidc(server!.url));
   });
 
-  Future<void> _scan() async {
-    final text = await Navigator.of(context)
-        .push<String>(MaterialPageRoute(builder: (_) => const _ScannerPage()));
-    final pairing = text == null ? null : parsePairingPayload(text);
-    if (text != null && pairing == null) {
-      setState(() => error = "That QR code isn't an OpenHabits pairing code.");
-      return;
-    }
-    if (pairing == null || !mounted) return;
-    // Say where the code leads before signing in, and what switching from
-    // another server could cost.
-    final warning = _sync.replacementWarning(pairing.server);
-    final go = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Connect to ${pairing.server}?'),
-        content: Text(
-          warning ??
-              'This signs this device in to that server, so your habits '
-                  'stay in sync with your other devices.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(warning == null ? 'Connect' : 'Switch servers'),
-          ),
-        ],
-      ),
-    );
-    if (go != true) return;
-    await _run(() async {
-      _address.text = pairing.server;
-      widget.onSignedIn(
-        await _sync.redeemCode(
-          SyncEngine.normalizeUrl(pairing.server),
-          pairing.code,
-          remoteUrl: pairing.remote,
-          fingerprint: pairing.fingerprint,
-        ),
-      );
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -226,31 +171,6 @@ class _ConnectFormState extends State<ConnectForm> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (canScanQr && info == null) ...[
-            FilledButton.icon(
-              icon: const Icon(Icons.qr_code_scanner),
-              label: const Text('Scan QR code from another device'),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
-              ),
-              onPressed: busy ? null : _scan,
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                const Expanded(child: Divider()),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Text(
-                    'or',
-                    style: TextStyle(color: theme.colorScheme.outline),
-                  ),
-                ),
-                const Expanded(child: Divider()),
-              ],
-            ),
-            const SizedBox(height: 16),
-          ],
           TextField(
             controller: _address,
             enabled: !busy,
@@ -374,49 +294,6 @@ class _ConnectFormState extends State<ConnectForm> {
       ),
     );
   }
-}
-
-class _ScannerPage extends StatefulWidget {
-  const _ScannerPage();
-
-  @override
-  State<_ScannerPage> createState() => _ScannerPageState();
-}
-
-class _ScannerPageState extends State<_ScannerPage> {
-  bool done = false;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Scan pairing code')),
-    body: Stack(
-      children: [
-        MobileScanner(
-          onDetect: (capture) {
-            final value = capture.barcodes.firstOrNull?.rawValue;
-            if (done || value == null) return;
-            done = true;
-            Navigator.pop(context, value);
-          },
-        ),
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: Container(
-            margin: const EdgeInsets.all(24),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.black54,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Text(
-              'On a signed-in device, open Settings → Add a device',
-              style: TextStyle(color: Colors.white),
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
 }
 
 /// Shows a QR code and typed code that sign another device in as you.

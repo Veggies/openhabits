@@ -30,7 +30,7 @@ let habitColors: [Int] = [
 ]
 
 /// Icons for habits, keyed by the name stored on the habit (shared with the
-/// Android app), as SF Symbols.
+/// Flutter app), as SF Symbols.
 let habitSymbols: [(key: String, symbol: String)] = [
     ("check", "checkmark.circle"), ("book", "book"), ("run", "figure.run"),
     ("walk", "figure.walk"), ("bike", "bicycle"), ("gym", "dumbbell"),

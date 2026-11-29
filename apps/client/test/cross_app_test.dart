@@ -1,4 +1,4 @@
-/// The Flutter half of the Apple ↔ Android check in `tool/cross_app_check.sh`.
+/// The Flutter half of the Apple ↔ Flutter check in `tool/cross_app_check.sh`.
 /// Skipped unless the script sets HABITS_TEST_SERVER and HABITS_CROSS_NAME.
 library;
 
@@ -19,7 +19,7 @@ void main() {
     () async {
       final store = LocalStore.inMemory();
       final repo = Repo(store);
-      final sync = SyncEngine(store, deviceName: 'Cross-app Android');
+      final sync = SyncEngine(store, deviceName: 'Cross-app Flutter');
       addTearDown(sync.dispose);
 
       await sync.signIn(
@@ -37,7 +37,7 @@ void main() {
       expect(repo.isHabitDone(habit.id, DateTime.now()), isTrue);
 
       repo.updateHabit(habit.id, {
-        'name': '$name (from Android)',
+        'name': '$name (from Flutter)',
         'duration': 25,
       });
       repo.setHabitDone(habit.id, DateTime.now(), false);

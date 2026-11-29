@@ -1,5 +1,4 @@
 import 'package:core/core.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -423,11 +422,6 @@ class _CalendarLinkDialogState extends State<_CalendarLinkDialog> {
   late Future<({String url, bool anywhere})> _link = AppScope.read(context).sync
       .calendarLink();
 
-  /// Apple's calendar apps open "webcal" links as a subscription.
-  bool get _apple =>
-      defaultTargetPlatform == TargetPlatform.macOS ||
-      defaultTargetPlatform == TargetPlatform.iOS;
-
   Future<void> _replace() async {
     final sure = await showDialog<bool>(
       context: context,
@@ -520,19 +514,6 @@ class _CalendarLinkDialogState extends State<_CalendarLinkDialog> {
                           }
                         },
                       ),
-                      if (_apple)
-                        OutlinedButton.icon(
-                          icon: const Icon(Icons.event),
-                          label: const Text('Open in Calendar'),
-                          onPressed: () => launchUrl(
-                            Uri.parse(
-                              link.url.replaceFirst(
-                                RegExp('^https?'),
-                                'webcal',
-                              ),
-                            ),
-                          ),
-                        ),
                     ],
                   ),
                   if (!link.anywhere) ...[
@@ -556,8 +537,8 @@ class _CalendarLinkDialogState extends State<_CalendarLinkDialog> {
                   Text('How to add it', style: theme.textTheme.titleSmall),
                   const SizedBox(height: 4),
                   Text(
-                    '• Apple Calendar: ${_apple ? 'click Open in Calendar, or ' : ''}'
-                    'choose File → New Calendar Subscription and paste the link.\n'
+                    '• Apple Calendar: choose File → New Calendar Subscription '
+                    'and paste the link.\n'
                     '• Google Calendar: on the website, next to "Other calendars", '
                     'choose + → From URL and paste the link.\n'
                     '• Outlook: choose Add calendar → Subscribe from web and paste the link.',
@@ -619,8 +600,8 @@ class _AppearancePicker extends StatelessWidget {
   }
 }
 
-/// Choose the accent colour. "System" follows the device: the wallpaper
-/// colours on Android, the accent colour on Windows.
+/// Choose the accent colour. "System" follows the device: the accent
+/// colour on Windows.
 class _AccentPicker extends StatelessWidget {
   const _AccentPicker();
 
