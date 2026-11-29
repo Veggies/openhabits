@@ -248,7 +248,7 @@ void main() {
       // The key carries this device's time zone, for the person's "today".
       expect(
         auth.apiKeysFor(auth.userByName('ryan')!.id).single['timeZone'],
-        localTimeZoneName(),
+        await localTimeZoneName(),
       );
       final keys = await phone.sync.apiKeys();
       expect(keys.map((k) => k.name), ['Gemini CLI']);

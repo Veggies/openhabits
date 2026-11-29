@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:core/core.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -439,7 +440,7 @@ class SyncEngine extends ChangeNotifier {
       'access': canWrite ? 'write' : 'read',
       'expiresInDays': expiresInDays,
       // So the key's "today" is this person's today, not the server's.
-      'timeZone': ?localTimeZoneName(),
+      'timeZone': ?await localTimeZoneName(),
     });
     return (key: b['key'] as String, info: ApiKey.fromJson(b));
   }
@@ -853,9 +854,16 @@ class SyncException implements Exception {
 }
 
 /// This device's time zone as a name like "America/Toronto", if it can
-/// tell: Linux keeps it in /etc/timezone or the /etc/localtime link.
-/// Windows uses its own names, so there the server's zone is used instead.
-String? localTimeZoneName() {
+/// tell. The system is asked first (on Windows it turns its own zone names
+/// into these); failing that, Linux keeps it in /etc/timezone or the
+/// /etc/localtime link.
+Future<String?> localTimeZoneName() async {
+  try {
+    final name = (await FlutterTimezone.getLocalTimezone()).identifier;
+    if (name.isNotEmpty) return name;
+  } on Object {
+    // No plugin here (as in tests), or the system wouldn't say.
+  }
   if (!Platform.isLinux && !Platform.isMacOS) return null;
   try {
     final named = File('/etc/timezone');
