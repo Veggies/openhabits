@@ -32,13 +32,15 @@ class UserFieldStore implements FieldStore {
   void write(String table, String rowId, Fields fields) {
     if (fields.isEmpty) return;
     final hlc = sync.stamp();
-    final won = sync.apply(userId, [
+    final changes = [
       for (final MapEntry(:key, :value) in fields.entries)
         Change(table: table, rowId: rowId, field: key, value: value, hlc: hlc),
-    ]);
-    // Only possible when a device stamped this row with its clock more than
-    // a day ahead: its value counts as newer than anything written now.
-    if (won < fields.length) {
+    ];
+    // Losing is only possible when a device stamped this row with its clock
+    // more than a day ahead: its value counts as newer than anything
+    // written now. Checked first, so nothing is half saved.
+    if (!sync.allWouldWin(userId, changes) ||
+        sync.apply(userId, changes) < changes.length) {
       throw const ToolProblem(
         "That didn't save: one of your devices changed it more recently, "
         'with its clock set ahead. Check the date and time on your devices, '

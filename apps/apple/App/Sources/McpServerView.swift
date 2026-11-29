@@ -379,7 +379,11 @@ private struct CreateApiKeyView: View {
             .inlineTitle()
             .toolbar {
                 if made == nil {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                    // Kept until the key comes back, so its one-time value
+                    // isn't lost.
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { dismiss() }.disabled(working)
+                    }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Create Key") { Task { await create() } }
                             .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || working)
@@ -392,6 +396,7 @@ private struct CreateApiKeyView: View {
         #if os(macOS)
         .frame(minWidth: 520, minHeight: 560)
         #endif
+        .interactiveDismissDisabled(working)
     }
 
     @ViewBuilder private var form: some View {

@@ -103,6 +103,7 @@ Map<String, Object?>? handleMcpMessage(
           ? params['arguments'] as Map<String, Object?>
           : const <String, Object?>{};
       try {
+        _checkArguments(tool.inputSchema, args);
         final out = tool.run(repo(), args);
         return _result(id, {
           'content': [
@@ -124,6 +125,46 @@ Map<String, Object?>? handleMcpMessage(
       }
     default:
       return _error(id, -32601, 'Unknown method: $method');
+  }
+}
+
+/// Holds [args] to the tool's schema before anything runs: no unknown or
+/// missing arguments, and each of the right type (and one of its choices,
+/// if it has them). Covers the shapes the tools here use.
+void _checkArguments(Map<String, Object?> schema, Map<String, Object?> args) {
+  final properties = schema['properties'] as Map<String, Object?>;
+  for (final name in args.keys) {
+    if (!properties.containsKey(name)) {
+      throw ToolProblem(
+        '"$name" isn\'t an argument here. It takes: '
+        '${properties.keys.join(', ')}.',
+      );
+    }
+  }
+  for (final name in (schema['required'] as List? ?? const [])) {
+    if (!args.containsKey(name)) throw ToolProblem('"$name" is needed.');
+  }
+  for (final MapEntry(key: name, :value) in args.entries) {
+    final rule = properties[name] as Map<String, Object?>;
+    final types = switch (rule['type']) {
+      final List t => t.cast<String>(),
+      final String t => [t],
+      _ => const <String>[],
+    };
+    final fits = types.any(
+      (t) => switch (t) {
+        'string' => value is String,
+        'boolean' => value is bool,
+        'null' => value == null,
+        _ => true,
+      },
+    );
+    if (!fits) {
+      throw ToolProblem('"$name" needs to be ${types.join(' or ')}.');
+    }
+    if (rule['enum'] case final List choices when !choices.contains(value)) {
+      throw ToolProblem('"$name" needs to be one of: ${choices.join(', ')}.');
+    }
   }
 }
 

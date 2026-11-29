@@ -116,6 +116,37 @@ class SyncStore {
     [seq, tag],
   ).isNotEmpty;
 
+  /// Whether every one of [changes] would win under the shared merge rule,
+  /// so a write can be refused whole instead of saving only some fields.
+  bool allWouldWin(String userId, List<Change> changes) {
+    final read = db.prepare(
+      'SELECT hlc FROM fields WHERE user_id = ? AND tbl = ? AND row_id = ? AND field = ?',
+    );
+    try {
+      return changes.every((change) {
+        final rows = read.select([
+          userId,
+          change.table,
+          change.rowId,
+          change.field,
+        ]);
+        return rows.isEmpty ||
+            shouldApply(
+              change,
+              Change(
+                table: change.table,
+                rowId: change.rowId,
+                field: change.field,
+                value: null,
+                hlc: Hlc.parse(rows.first['hlc'] as String),
+              ),
+            );
+      });
+    } finally {
+      read.close();
+    }
+  }
+
   /// Applies [changes] to [userId]'s data using the shared merge rule.
   /// Returns how many won.
   int apply(String userId, List<Change> changes) {

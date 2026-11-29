@@ -108,7 +108,7 @@ class Repo {
     if (habits.isEmpty) return false;
     final thisWeek = startOfWeek(clock(), weekStart);
     final hadHabitsLastWeek = habits.any(
-      (h) => toPersonLocal(h.createdAt).isBefore(thisWeek),
+      (h) => dateOnly(toPersonLocal(h.createdAt)).isBefore(thisWeek),
     );
     return hadHabitsLastWeek && review(addDays(thisWeek, -7)).answers.isEmpty;
   }

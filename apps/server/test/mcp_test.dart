@@ -346,6 +346,56 @@ void main() {
       },
     );
 
+    test(
+      'arguments are checked against the schema before anything is written',
+      () async {
+        final key = await makeKey('write');
+        for (final args in <Map<String, Object?>>[
+          {
+            'title': 'Pay the bill',
+            'urgent': 'true',
+          }, // a string, not a boolean
+          {'title': 'Pay the bill', 'colour': 'red'}, // not an argument
+          {'urgent': true}, // no title
+        ]) {
+          final out = await call(key, 'add_task', args);
+          expect((out['result'] as Map)['isError'], true, reason: '$args');
+        }
+        final wrongStatus = await call(key, 'check_in', {
+          'habit': 'Read',
+          'status': 'skipped',
+        });
+        expect((wrongStatus['result'] as Map)['isError'], true);
+        expect(repoFor(ownerId).tasks, isEmpty);
+      },
+    );
+
+    test('a write that would only half save saves nothing', () async {
+      final repo = repoFor(ownerId);
+      final id = repo.addTask('Pay the bill');
+      // A phone with its clock three days ahead changed "urgent".
+      store.apply(ownerId, [
+        Change(
+          table: Tables.tasks,
+          rowId: id,
+          field: 'urgent',
+          value: true,
+          hlc: Hlc(
+            DateTime.now().add(const Duration(days: 3)).millisecondsSinceEpoch,
+            0,
+            'phone',
+          ),
+        ),
+      ]);
+      final key = await makeKey('write');
+      final out = await call(key, 'update_task', {
+        'task': id,
+        'title': 'Pay the phone bill',
+      });
+      expect((out['result'] as Map)['isError'], true);
+      expect(repoFor(ownerId).tasks.single.title, 'Pay the bill');
+    });
+
     test('tasks can be added, changed and finished, but not deleted', () async {
       final key = await makeKey('write');
       final added = await call(key, 'add_task', {
