@@ -24,9 +24,11 @@ answers. If one of them changes how it works, its tests fail here first.
   wall-clock times without a `Z` (like `2026-11-28T15:00:00.000`): the tests
   turn them into UTC as they load, so the file means the same in every time
   zone. Its expected `summary` was
-  printed by the Swift app (`PRINT_SUMMARY=1 swift test --filter
-  matchesTheSharedFixture`) and checked by hand. If you change what the
-  summary shows, change both apps, then print and check it again.
+  printed by the Swift app and checked by hand. If you change what the
+  summary shows, change both apps, then print and check it again, in UTC:
+  `TZ=UTC PRINT_SUMMARY=1 swift test --filter matchesTheSharedFixture`.
+  It prints times in UTC with a `Z`, and in UTC those are the same as the
+  local times, so take the `Z` off each one before you paste them in.
 - **directory_record.json** is made by the server:
   `cd apps/server && fvm dart run tool/make_directory_record.dart`. Its key
   is only for tests.
