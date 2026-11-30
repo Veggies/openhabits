@@ -154,7 +154,9 @@ extension AppModel {
                 finishedNotice = FinishedNotice(task: current)
             }
             // Only when this task was one of today's and nothing is left.
-            if wasToday && repo.tasks(in: .today).isEmpty && crossingTasks.isEmpty {
+            // (A Today task still being crossed out isn't done yet, so it
+            // keeps Today from looking empty until it's saved too.)
+            if wasToday && repo.tasks(in: .today).isEmpty {
                 confetti = ConfettiBurst(colors: [.green, .yellow, .blue, .pink], big: false)
             }
         }
