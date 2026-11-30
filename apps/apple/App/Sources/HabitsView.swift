@@ -22,6 +22,8 @@ struct HabitsView: View {
         let due = habits.filter { repo.sizeSuggestion($0) != nil }
         let ready = repo.rewardsReady
         let tasks = repo.tasksForToday
+        let progress = repo.todayProgress()
+        let dayDone = progress.total > 0 && progress.done == progress.total
         // This calendar week, starting on the day chosen in Settings. Days
         // still to come show faintly until they arrive.
         let weekStart = Days.startOfWeek(repo.today, firstDay: repo.weekStart)
@@ -49,6 +51,9 @@ struct HabitsView: View {
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
+                        if progress.total > 0 {
+                            TodayRing(done: progress.done, total: progress.total)
+                        }
                         Button("New Habit", systemImage: "plus") { editing = .new }
                             .buttonStyle(.glassProminent)
                             .controlSize(.large)
@@ -96,6 +101,19 @@ struct HabitsView: View {
                         }
                         .buttonStyle(.plain)
                     }
+                    if dayDone {
+                        Section {
+                            Label {
+                                Text(Cheer.dayComplete).font(.subheadline.weight(.medium))
+                            } icon: {
+                                Image(systemName: "sun.max.fill").foregroundStyle(.yellow)
+                            }
+                            .padding(.vertical, 2)
+                        }
+                        .listRowBackground(LinearGradient(
+                            colors: [.green.opacity(0.18), .yellow.opacity(0.18)], startPoint: .leading, endPoint: .trailing))
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
                     habitSection(breaking.isEmpty && notToday.isEmpty ? nil : "Building", building, days)
                     habitSection(building.isEmpty && notToday.isEmpty ? nil : "Breaking", breaking, days)
                     taskSection(tasks)
@@ -126,8 +144,22 @@ struct HabitsView: View {
             ToolbarItem(placement: .primaryAction) {
                 Button("New Habit", systemImage: "plus") { editing = .new }
             }
+            if progress.total > 0 {
+                ToolbarItem(placement: .largeSubtitle) {
+                    HStack(spacing: 6) {
+                        TodayRing(done: progress.done, total: progress.total, size: 16, showsCount: false)
+                        Text("\(progress.done) of \(progress.total) done today")
+                            .contentTransition(.numericText(value: Double(progress.done)))
+                            .foregroundStyle(.secondary)
+                    }
+                    .font(.subheadline)
+                    .animation(.smooth, value: progress.done)
+                }
+            }
         }
         #endif
+        .animation(.smooth, value: dayDone)
+        .sensoryFeedback(trigger: app.welcomeHabit) { _, new in new == nil ? nil : .bigMoment }
         .sheet(item: $editingTask) { TaskEditor(draft: $0) }
         .sheet(item: $editing) { target in
             HabitEditor(existing: target.habit)
@@ -416,7 +448,7 @@ struct HabitRow: View {
             : detailLine(habit, repo: repo, includeTime: false)
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 12) {
-                HabitIcon(icon: habit.icon, color: habit.color, size: 36)
+                RowIcon(habit: habit, size: 36)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(habit.name)
@@ -449,6 +481,7 @@ struct HabitRow: View {
                         .frame(maxWidth: .infinity)
                 }
             }
+            HabitNote(habit: habit)
         }
         .padding(.vertical, 6)
         .accessibilityElement(children: .contain)
@@ -462,7 +495,7 @@ struct HabitRow: View {
             : detailLine(habit, repo: repo)
 
         let name = HStack(spacing: 12) {
-            HabitIcon(icon: habit.icon, color: habit.color, size: 34)
+            RowIcon(habit: habit, size: 34)
             VStack(alignment: .leading, spacing: 1) {
                 Text(habit.name)
                     .font(.body.weight(.medium))
@@ -488,15 +521,18 @@ struct HabitRow: View {
 
         // Everything on one line when there's room; otherwise the week sits
         // underneath, still lined up on the right.
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) {
-                name.frame(minWidth: 220)
-                week
+        return VStack(alignment: .leading, spacing: 8) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    name.frame(minWidth: 220)
+                    week
+                }
+                VStack(alignment: .trailing, spacing: 6) {
+                    name
+                    week
+                }
             }
-            VStack(alignment: .trailing, spacing: 6) {
-                name
-                week
-            }
+            HabitNote(habit: habit).padding(.leading, 46)
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .contain)
@@ -506,20 +542,74 @@ struct HabitRow: View {
 struct StreakBadge: View {
     let habit: Habit
     @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Goes up when the streak grows, to bounce the flame. Going down is quiet.
+    @State private var grew = 0
 
     var body: some View {
         let count = habit.isQuit ? app.repo.daysClean(habit) : app.repo.streak(habit)
         HStack(spacing: 2) {
             Image(systemName: habit.isQuit ? "shield.fill" : "flame.fill")
                 .foregroundStyle(count == 0 ? AnyShapeStyle(.tertiary) : AnyShapeStyle(habit.isQuit ? .green : .orange))
+                .symbolEffect(.bounce, options: .speed(1.2), value: reduceMotion ? 0 : grew)
+            // Rolls up to the new number.
             Text("\(count)")
                 .monospacedDigit()
+                .contentTransition(.numericText(value: Double(count)))
                 .foregroundStyle(.secondary)
         }
+        .onChange(of: count) { old, new in if new > old { grew += 1 } }
         .font(.subheadline.weight(.semibold))
         .accessibilityLabel(habit.isQuit
             ? "\(count) day\(count == 1 ? "" : "s") clean"
             : "A streak of \(count) day\(count == 1 ? "" : "s")")
+    }
+}
+
+/// A habit's icon in its row. A habit you've just added pops in.
+private struct RowIcon: View {
+    let habit: Habit
+    let size: CGFloat
+    @Environment(AppModel.self) private var app
+    @State private var pops = 0
+
+    var body: some View {
+        HabitIcon(icon: habit.icon, color: habit.color, size: size)
+            .pop(pops)
+            .overlay { Burst(trigger: pops, color: habit.tint, size: size, big: true) }
+            .task(id: app.welcomeHabit) {
+                guard app.welcomeHabit == habit.id else { return }
+                try? await Task.sleep(for: .milliseconds(350))
+                pops += 1
+            }
+    }
+}
+
+/// The line under a habit: what ticking it off just meant, or a welcome
+/// for one you've just added.
+struct HabitNote: View {
+    let habit: Habit
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        let text: String? = if let cheer = app.cheer, cheer.habitId == habit.id {
+            cheer.text
+        } else if app.welcomeHabit == habit.id {
+            Cheer.welcome(for: habit)
+        } else {
+            nil
+        }
+        if let text {
+            Text(text)
+                .font(.footnote)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(habit.tint.opacity(0.13), in: .rect(cornerRadius: 12))
+                .id(text)
+                .transition(.opacity.combined(with: .move(edge: .top)))
+        }
     }
 }
 
@@ -532,6 +622,8 @@ struct DayCircle: View {
     /// Shows the day's letter under the circle (iPhone).
     var labelled = false
     @Environment(AppModel.self) private var app
+    /// Goes up each time you tick today, to play the pop and the burst.
+    @State private var pops = 0
 
     var body: some View {
         let done = app.repo.isDone(habit.id, day)
@@ -549,7 +641,15 @@ struct DayCircle: View {
             // tap without doing anything, so it doesn't fall through and
             // open the habit. A tick already there can still be undone.
             guard !upcoming, scheduled || done else { return }
+            let completing = isToday && !done
+            let missedBefore = completing && app.repo.missedLastTime(habit)
             withAnimation(.snappy(duration: 0.25)) { app.repo.toggle(habit.id, day) }
+            if completing {
+                pops += 1
+                app.celebrateHabit(app.repo.habit(habit.id) ?? habit, missedBefore: missedBefore)
+            } else if isToday {
+                app.uncelebrate(habit.id)
+            }
         } label: {
             ZStack {
                 if dot {
@@ -576,6 +676,11 @@ struct DayCircle: View {
                 }
             }
             .frame(width: size, height: size)
+            .overlay {
+                if due && !done && app.welcomeHabit == habit.id { InviteRing(color: habit.tint) }
+            }
+            .pop(pops)
+            .overlay { Burst(trigger: pops, color: habit.tint, size: size, big: app.lastTickWasBig) }
             .frame(width: daySlot, height: labelled ? 32 : 36)
             .overlay(alignment: .bottom) {
                 if labelled {
@@ -595,7 +700,10 @@ struct DayCircle: View {
         #else
         .contextMenu { DayOffMenu(habit: habit, day: day) }
         #endif
-        .sensoryFeedback(.success, trigger: done) { old, new in isToday && !old && new }
+        .sensoryFeedback(trigger: done) { old, new in
+            guard isToday, !old, new else { return nil }
+            return app.lastTickWasBig ? .bigMoment : .tick()
+        }
         .accessibilityLabel(isToday ? "Today" : day.formatted(.dateTime.weekday(.wide)))
         .accessibilityValue(off ? "Day off" : upcoming ? "Upcoming" : done ? (habit.isQuit ? "Stayed clear" : "Done")
             : scheduled ? "Not done" : "Not scheduled")

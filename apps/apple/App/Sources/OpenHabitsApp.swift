@@ -75,6 +75,17 @@ final class AppModel {
     var tab: AppTab = .habits
     /// The task you just ticked off, while its "completed" message shows.
     var finishedNotice: FinishedNotice?
+    /// The line under the habit you just ticked off (see Celebrations.swift).
+    var cheer: CheerNote?
+    /// Confetti for a big moment, while it falls.
+    var confetti: ConfettiBurst?
+    /// A habit you've just added, welcomed until you first tick it.
+    var welcomeHabit: String?
+    /// Whether the last tick was a big moment, for a stronger haptic.
+    var lastTickWasBig = false
+    /// Tasks just ticked off, crossed out for a moment before they move to
+    /// Finished.
+    var crossingTasks: Set<String> = []
     #if os(macOS)
     /// The Mac window's tab, and the habit shown in Today's preview panel.
     var macTab: MacTab = .today

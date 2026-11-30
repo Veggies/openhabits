@@ -108,6 +108,21 @@ public final class Repo {
         return row[Habit.offField]?.bool == true && row["done"]?.bool != true
     }
 
+    /// Today's habits: how many are due (not counting days off) and how
+    /// many of those are done. A habit done on a day it isn't due still
+    /// counts, as one you did anyway.
+    public func todayProgress() -> (done: Int, total: Int) {
+        let day = today
+        var done = 0, total = 0
+        for h in habits {
+            let ticked = isDone(h.id, day)
+            guard ticked || (h.isScheduled(day) && !isOff(h.id, day)) else { continue }
+            total += 1
+            if ticked { done += 1 }
+        }
+        return (done, total)
+    }
+
     /// Checks a habit in for a day. For a habit being broken, a check-in
     /// means "I stayed clear today". Checking in or out ends a day off, so
     /// unticking a day doesn't bring one back.
