@@ -127,21 +127,14 @@ class _HabitEditorState extends State<HabitEditor> {
         maxWidth: 620,
         padding: const EdgeInsets.all(20),
         children: [
-          SegmentedButton<HabitKind>(
+          MacSegmented<HabitKind>(
+            expand: true,
             segments: const [
-              ButtonSegment(
-                value: HabitKind.build,
-                icon: Icon(Icons.trending_up),
-                label: Text('Build a habit'),
-              ),
-              ButtonSegment(
-                value: HabitKind.quit,
-                icon: Icon(Icons.block),
-                label: Text('Break a habit'),
-              ),
+              (HabitKind.build, 'Build a habit'),
+              (HabitKind.quit, 'Break a habit'),
             ],
-            selected: {kind},
-            onSelectionChanged: (s) => setState(() => kind = s.first),
+            selected: kind,
+            onChanged: (k) => setState(() => kind = k),
           ),
           const SizedBox(height: 20),
           Row(
@@ -759,7 +752,8 @@ class PlanField extends StatelessWidget {
   );
 }
 
-/// Seven day toggles in one row, in the person's week order.
+/// Seven day toggles in one row, in the person's week order. Short capsules
+/// that share the row, as on the Mac: filled when chosen, grey when not.
 class WeekdayPicker extends StatelessWidget {
   final Set<int> selected;
   final int weekStart;
@@ -773,40 +767,38 @@ class WeekdayPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final off = scheme.onSurface.withValues(alpha: 0.1);
     return Row(
       children: [
         for (final d in weekdayOrder(weekStart))
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 3),
-              child: AspectRatio(
-                aspectRatio: 1,
+              child: Semantics(
+                selected: selected.contains(d),
                 child: Material(
-                  shape: CircleBorder(
-                    side: BorderSide(
-                      color: selected.contains(d)
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.outlineVariant,
-                    ),
-                  ),
-                  color: selected.contains(d)
-                      ? theme.colorScheme.primary
-                      : Colors.transparent,
+                  shape: const StadiumBorder(),
+                  color: selected.contains(d) ? scheme.primary : off,
                   child: InkWell(
-                    customBorder: const CircleBorder(),
+                    customBorder: const StadiumBorder(),
                     onTap: () {
                       final next = {...selected};
                       next.contains(d) ? next.remove(d) : next.add(d);
                       if (next.isNotEmpty) onChanged(next);
                     },
-                    child: Center(
-                      child: Text(
-                        weekdayShort(d),
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: selected.contains(d)
-                              ? theme.colorScheme.onPrimary
-                              : null,
+                    child: SizedBox(
+                      height: 34,
+                      child: Center(
+                        child: Text(
+                          weekdayShort(d),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: selected.contains(d)
+                                ? scheme.onPrimary
+                                : scheme.onSurface,
+                          ),
                         ),
                       ),
                     ),

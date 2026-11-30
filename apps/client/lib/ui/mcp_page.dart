@@ -487,26 +487,21 @@ class _SetupCardState extends State<_SetupCard> {
           children: [
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              child: SegmentedButton<_Client>(
-                showSelectedIcon: false,
-                segments: [
-                  for (final c in _Client.values)
-                    ButtonSegment(value: c, label: Text(c.label)),
-                ],
-                selected: {_client},
-                onSelectionChanged: (s) => setState(() => _client = s.first),
+              child: MacSegmented<_Client>(
+                segments: [for (final c in _Client.values) (c, c.label)],
+                selected: _client,
+                onChanged: (c) => setState(() => _client = c),
               ),
             ),
             if (remote != null) ...[
               const SizedBox(height: 8),
-              SegmentedButton<bool>(
-                showSelectedIcon: false,
+              MacSegmented<bool>(
                 segments: const [
-                  ButtonSegment(value: false, label: Text('Home network')),
-                  ButtonSegment(value: true, label: Text('Away from home')),
+                  (false, 'Home network'),
+                  (true, 'Away from home'),
                 ],
-                selected: {_away},
-                onSelectionChanged: (s) => setState(() => _away = s.first),
+                selected: _away,
+                onChanged: (a) => setState(() => _away = a),
               ),
             ],
             const SizedBox(height: 10),

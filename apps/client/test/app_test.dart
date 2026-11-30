@@ -39,7 +39,7 @@ Future<Repo> pumpApp(
 /// tabs across the top on computers.
 Finder nav(String label) => find.descendant(
   of: find.byWidgetPredicate(
-    (w) => w is NavigationBar || w is SegmentedButton<AppTab>,
+    (w) => w is NavigationBar || w is MacSegmented<AppTab>,
   ),
   matching: find.text(label),
 );
@@ -320,6 +320,49 @@ void main() {
       );
     },
   );
+
+  testWidgets('resting the pointer on something shows no pop-up', (
+    tester,
+  ) async {
+    final repo = await pumpApp(tester, const Size(1400, 900));
+    repo.createHabit({'name': 'Read'});
+    await tester.pumpAndSettle();
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    for (final label in ['Done today', 'A streak of 0 days']) {
+      await mouse.moveTo(tester.getCenter(find.byTooltip(label)));
+      await tester.pump(const Duration(seconds: 3));
+      // Only the label kept for screen readers, never a pop-up.
+      expect(find.text(label), findsNothing);
+    }
+  });
+
+  testWidgets('the new habit page has short day capsules, like the Mac', (
+    tester,
+  ) async {
+    await pumpApp(tester, const Size(1400, 900));
+    await tester.tap(find.text('New habit'));
+    await tester.pumpAndSettle();
+    final day = find.ancestor(
+      of: find.text('Sun'),
+      matching: find.byType(InkWell),
+    );
+    expect(tester.getSize(day).height, lessThanOrEqualTo(36));
+    expect(find.byType(MacSegmented<HabitKind>), findsOneWidget);
+  });
+
+  testWidgets('focus: one centred column, like the Mac', (tester) async {
+    await pumpApp(tester, const Size(1400, 900));
+    await go(tester, 'Focus');
+    final start = tester.getCenter(find.text('Start'));
+    final pomodoros = tester.getCenter(find.text("Today's pomodoros"));
+    // Below the timer, not in a sidebar beside it.
+    expect(pomodoros.dy, greaterThan(start.dy));
+    expect((pomodoros.dx - start.dx).abs(), lessThan(340));
+    expect(find.byType(VerticalDivider), findsNothing);
+  });
 
   testWidgets('the tour can be taken again from Settings', (tester) async {
     await pumpApp(tester, const Size(1400, 900));
@@ -760,6 +803,9 @@ void main() {
     expect(find.text("You've earned a reward"), findsNothing);
     await go(tester, 'Focus');
 
+    // The rewards card sits under the timer now, so scroll down to it.
+    await tester.ensureVisible(find.text('Take back'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Take back'));
     await tester.pumpAndSettle();
     expect(find.text('🍅 2 to spend today'), findsOneWidget);

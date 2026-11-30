@@ -10,6 +10,7 @@ import '../data/repo.dart';
 import '../data/sync_engine.dart';
 import 'smooth_scroll.dart';
 
+export 'segmented.dart';
 export 'smooth_scroll.dart';
 
 /// App-wide services, available to every screen via [AppScope.of].

@@ -155,21 +155,13 @@ class _SettingsPageState extends State<SettingsPage> {
                   children: [
                     ListTile(
                       title: const Text('Week starts on'),
-                      trailing: SegmentedButton<int>(
-                        showSelectedIcon: false,
+                      trailing: MacSegmented<int>(
                         segments: const [
-                          ButtonSegment(
-                            value: DateTime.sunday,
-                            label: Text('Sunday'),
-                          ),
-                          ButtonSegment(
-                            value: DateTime.monday,
-                            label: Text('Monday'),
-                          ),
+                          (DateTime.sunday, 'Sunday'),
+                          (DateTime.monday, 'Monday'),
                         ],
-                        selected: {repo.weekStart},
-                        onSelectionChanged: (s) =>
-                            repo.setPrefs({'weekStart': s.first}),
+                        selected: repo.weekStart,
+                        onChanged: (d) => repo.setPrefs({'weekStart': d}),
                       ),
                     ),
                     ListTile(
@@ -583,15 +575,14 @@ class _AppearancePicker extends StatelessWidget {
           padding: const EdgeInsets.only(top: 8),
           child: Align(
             alignment: Alignment.centerLeft,
-            child: SegmentedButton<String>(
+            child: MacSegmented<String>(
               segments: const [
-                ButtonSegment(value: 'system', label: Text('System')),
-                ButtonSegment(value: 'light', label: Text('Light')),
-                ButtonSegment(value: 'dark', label: Text('Dark')),
+                ('system', 'System'),
+                ('light', 'Light'),
+                ('dark', 'Dark'),
               ],
-              selected: {mode},
-              showSelectedIcon: false,
-              onSelectionChanged: (s) => nav.appearance.value = s.first,
+              selected: mode,
+              onChanged: (m) => nav.appearance.value = m,
             ),
           ),
         ),

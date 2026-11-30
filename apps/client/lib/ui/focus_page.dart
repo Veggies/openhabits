@@ -5,104 +5,58 @@ import 'package:material_ui/material_ui.dart';
 import '../data/focus_controller.dart';
 import 'common.dart';
 
+/// The focus timer, laid out like the Mac app: one centred column with the
+/// timer, its settings, today's pomodoros, rewards and your totals.
 class FocusPage extends StatelessWidget {
   const FocusPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     final scope = AppScope.of(context);
-    final lengths = IconButton(
-      tooltip: 'Timer lengths',
-      icon: const Icon(Icons.tune),
-      onPressed: () => _editDurations(context, scope.focus),
-    );
     return Scaffold(
-      appBar: isWide(context)
-          ? null
-          : AppBar(title: const Text('Focus'), actions: [lengths]),
-      floatingActionButton: isWide(context) ? lengths : null,
-      floatingActionButtonLocation: FloatingActionButtonLocation.endTop,
-      body: _body(scope),
-    );
-  }
-
-  Widget _body(AppScope scope) {
-    return ListenableBuilder(
-      listenable: Listenable.merge([scope.focus, scope.repo.store]),
-      builder: (context, _) => LayoutBuilder(
-        builder: (context, constraints) {
-          final timer = _TimerPanel(focus: scope.focus);
-          const stats = _Stats();
-          if (constraints.maxWidth >= 840) {
-            return Row(
-              children: [
-                Expanded(child: Center(child: timer)),
-                const VerticalDivider(width: 1),
-                const SizedBox(width: 360, child: stats),
-              ],
-            );
-          }
-          return SmoothScroll(
-            builder: (_, scroll) => ListView(
-              controller: scroll,
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              children: [
-                timer,
-                const SizedBox(height: 24),
-                const SizedBox(height: 520, child: stats),
-              ],
-            ),
-          );
-        },
+      appBar: isWide(context) ? null : AppBar(title: const Text('Focus')),
+      body: ListenableBuilder(
+        listenable: Listenable.merge([scope.focus, scope.repo.store]),
+        builder: (context, _) => CenteredListView(
+          maxWidth: 640 + 32,
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 40),
+          children: [
+            _TimerPanel(focus: scope.focus),
+            const SizedBox(height: 28),
+            const _Panel(child: TomatoRow()),
+            const SizedBox(height: 28),
+            const _Panel(child: RewardsCard()),
+            const SizedBox(height: 28),
+            const _Stats(),
+          ],
+        ),
       ),
     );
   }
-
-  Future<void> _editDurations(BuildContext context, FocusController focus) =>
-      showDialog(
-        context: context,
-        builder: (context) => ListenableBuilder(
-          listenable: focus,
-          builder: (context, _) => AlertDialog(
-            title: const Text('Timer lengths'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final p in FocusPhase.values)
-                  Row(
-                    children: [
-                      Expanded(child: Text(_phaseName(p))),
-                      IconButton(
-                        icon: const Icon(Icons.remove),
-                        onPressed: () =>
-                            focus.setMinutes(p, focus.minutes[p]! - 5),
-                      ),
-                      SizedBox(
-                        width: 56,
-                        child: Text(
-                          '${focus.minutes[p]} min',
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.add),
-                        onPressed: () =>
-                            focus.setMinutes(p, focus.minutes[p]! + 5),
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Done'),
-              ),
-            ],
-          ),
-        ),
-      );
 }
+
+/// A soft, rounded card, like the Mac's grouped backgrounds.
+class _Panel extends StatelessWidget {
+  final Widget child;
+  final EdgeInsets padding;
+  const _Panel({required this.child, this.padding = const EdgeInsets.all(16)});
+
+  // A Material rather than a plain box, so rows inside still highlight.
+  @override
+  Widget build(BuildContext context) => Material(
+    color: panelColor(Theme.of(context)),
+    borderRadius: BorderRadius.circular(20),
+    child: Padding(padding: padding, child: child),
+  );
+}
+
+/// The fill for the Focus page's cards.
+Color panelColor(ThemeData theme) => Color.alphaBlend(
+  theme.colorScheme.onSurface.withValues(
+    alpha: theme.brightness == Brightness.dark ? 0.06 : 0.04,
+  ),
+  theme.colorScheme.surface,
+);
 
 String _phaseName(FocusPhase p) => switch (p) {
   FocusPhase.focus => 'Focus',
@@ -127,6 +81,7 @@ String _hint(FocusController focus) {
         ? 'Your focus session is $doing.'
         : 'Your break is $doing.';
   }
+  if (focus.paused) return 'Paused';
   return switch (focus.ended) {
     FocusPhase.focus => "Time's up. Keep going, or take your break.",
     FocusPhase.rest => "Your break's over. Start when you're ready.",
@@ -141,6 +96,7 @@ class _TimerPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final repo = AppScope.of(context).repo;
     // Looking at the other phase while the timer goes on.
     final away = focus.shown != focus.phase;
@@ -150,39 +106,59 @@ class _TimerPanel extends StatelessWidget {
     final mm = remaining.inMinutes.toString().padLeft(2, '0');
     final ss = (remaining.inSeconds % 60).toString().padLeft(2, '0');
     final habits = repo.habits.where((h) => !h.isQuit).toList();
-    final color = _phaseColor(focus.shown, theme.colorScheme);
+    final color = _phaseColor(focus.shown, scheme);
     final active = (focus.running || focus.paused) && !away;
     final canReset = active || (focus.ended != null && !away);
+    // Focus moves in fives, a break by the minute, as on the Mac.
+    final step = focus.shown == FocusPhase.focus ? 5 : 1;
+    final steps = step == 1 ? '1 minute' : '$step minutes';
+    final length = focus.minutes[focus.shown]!;
+    final round = IconButton.styleFrom(
+      backgroundColor: scheme.onSurface.withValues(alpha: 0.1),
+      fixedSize: const Size(44, 44),
+    );
+
+    // The label shortens with "…" before the control does; a control that
+    // can shrink (the habit menu) shares the row instead.
+    Widget row(String label, Widget trailing, {bool shrinks = false}) =>
+        SizedBox(
+          height: 40,
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 12),
+              shrinks ? Flexible(child: trailing) : trailing,
+            ],
+          ),
+        );
 
     return Column(
-      mainAxisSize: MainAxisSize.min,
       children: [
-        SegmentedButton<FocusPhase>(
-          showSelectedIcon: false,
-          segments: [
-            for (final p in FocusPhase.values)
-              ButtonSegment(value: p, label: Text(_phaseName(p))),
-          ],
-          selected: {focus.shown},
-          onSelectionChanged: (s) => focus.show(s.first),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          _hint(focus),
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.outline,
+        SizedBox(
+          width: 240,
+          child: MacSegmented<FocusPhase>(
+            expand: true,
+            segments: [for (final p in FocusPhase.values) (p, _phaseName(p))],
+            selected: focus.shown,
+            onChanged: focus.show,
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 24),
         SizedBox(
-          width: 260,
-          height: 260,
+          width: 270,
+          height: 270,
           child: Stack(
             fit: StackFit.expand,
             children: [
               CircularProgressIndicator(
                 value: away ? 0 : focus.progress,
-                strokeWidth: 10,
+                strokeWidth: 14,
                 color: color,
                 backgroundColor: color.withValues(alpha: 0.15),
                 strokeCap: StrokeCap.round,
@@ -193,15 +169,24 @@ class _TimerPanel extends StatelessWidget {
                   children: [
                     Text(
                       '$mm:$ss',
-                      style: theme.textTheme.displayMedium?.copyWith(
+                      style: theme.textTheme.displayLarge?.copyWith(
+                        fontSize: 64,
+                        fontWeight: FontWeight.w300,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
-                    Text(
-                      active && focus.paused
-                          ? 'Paused'
-                          : _phaseName(focus.shown),
-                      style: theme.textTheme.titleSmall?.copyWith(color: color),
+                    const SizedBox(height: 4),
+                    // Narrow enough to stay inside the ring.
+                    SizedBox(
+                      width: 180,
+                      child: Text(
+                        _hint(focus),
+                        textAlign: TextAlign.center,
+                        maxLines: 3,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -209,54 +194,32 @@ class _TimerPanel extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 12),
-        // Length of this phase. Hidden (but still taking space) while the
-        // timer runs, so nothing below it moves.
-        Visibility(
-          visible: !active,
-          maintainSize: true,
-          maintainAnimation: true,
-          maintainState: true,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                tooltip: '5 minutes less',
-                icon: const Icon(Icons.remove_circle_outline),
-                onPressed: () => focus.setMinutes(
-                  focus.shown,
-                  focus.minutes[focus.shown]! - 5,
-                ),
-              ),
-              _MinutesField(focus: focus),
-              IconButton(
-                tooltip: '5 minutes more',
-                icon: const Icon(Icons.add_circle_outline),
-                onPressed: () => focus.setMinutes(
-                  focus.shown,
-                  focus.minutes[focus.shown]! + 5,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 24),
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Visibility.maintain(
               visible: canReset,
-              child: IconButton.outlined(
+              child: IconButton(
+                style: round,
                 tooltip: active ? 'Reset' : 'Dismiss',
                 icon: Icon(active ? Icons.restart_alt : Icons.close),
                 onPressed: focus.reset,
               ),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: 20),
             FilledButton.icon(
               style: FilledButton.styleFrom(
                 backgroundColor: color,
-                minimumSize: const Size(140, 52),
+                foregroundColor: color == Colors.teal
+                    ? Colors.white
+                    : scheme.onPrimary,
+                minimumSize: const Size(150, 48),
+                textStyle: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+                elevation: 2,
               ),
               icon: Icon(
                 away
@@ -278,10 +241,11 @@ class _TimerPanel extends StatelessWidget {
                   ? focus.pause
                   : focus.start,
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: 20),
             Visibility.maintain(
               visible: active,
-              child: IconButton.outlined(
+              child: IconButton(
+                style: round,
                 tooltip: 'Skip',
                 icon: const Icon(Icons.skip_next),
                 onPressed: focus.skip,
@@ -290,54 +254,128 @@ class _TimerPanel extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 24),
-        // Same height in every phase so switching phases doesn't shift the
-        // layout.
         SizedBox(
-          width: 320,
-          height: 64,
-          child: focus.shown == FocusPhase.focus
-              ? DropdownButtonFormField<String?>(
-                  initialValue: habits.any((h) => h.id == focus.habitId)
-                      ? focus.habitId
-                      : null,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Focusing on',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: [
-                    const DropdownMenuItem(
-                      value: null,
-                      child: Text('Nothing in particular'),
-                    ),
-                    for (final h in habits)
-                      DropdownMenuItem(
-                        value: h.id,
-                        child: Text(h.name, overflow: TextOverflow.ellipsis),
+          width: double.infinity,
+          child: _Panel(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: Column(
+              children: [
+                // The length can't change mid-session.
+                IgnorePointer(
+                  ignoring: active,
+                  child: Opacity(
+                    opacity: active ? 0.5 : 1,
+                    child: row(
+                      '${_phaseName(focus.shown)} length',
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _MinutesField(focus: focus),
+                          const SizedBox(width: 8),
+                          Text(
+                            'min',
+                            style: TextStyle(color: scheme.onSurfaceVariant),
+                          ),
+                          const SizedBox(width: 8),
+                          _Stepper(
+                            less: '$steps less',
+                            more: '$steps more',
+                            onLess: () =>
+                                focus.setMinutes(focus.shown, length - step),
+                            onMore: () =>
+                                focus.setMinutes(focus.shown, length + step),
+                          ),
+                        ],
                       ),
-                  ],
-                  onChanged: focus.selectHabit,
-                )
-              : Center(
-                  child: Text(
-                    'Up next: Focus · ${focus.minutes[FocusPhase.focus]} min',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.outline,
                     ),
                   ),
                 ),
-        ),
-        const SizedBox(height: 8),
-        SizedBox(
-          width: 320,
-          child: SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text("Play a sound when time's up"),
-            value: focus.playsSound,
-            onChanged: (on) => focus.playsSound = on,
+                const Divider(height: 12),
+                row(
+                  "Play a sound when time's up",
+                  Switch(
+                    value: focus.playsSound,
+                    onChanged: (on) => focus.playsSound = on,
+                  ),
+                ),
+                if (focus.shown == FocusPhase.focus) ...[
+                  const Divider(height: 12),
+                  row(
+                    'Focusing on',
+                    DropdownButton<String?>(
+                      value: habits.any((h) => h.id == focus.habitId)
+                          ? focus.habitId
+                          : null,
+                      isExpanded: true,
+                      alignment: AlignmentDirectional.centerEnd,
+                      underline: const SizedBox(),
+                      borderRadius: BorderRadius.circular(10),
+                      items: [
+                        const DropdownMenuItem(
+                          value: null,
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: Text(
+                            'Nothing in particular',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        for (final h in habits)
+                          DropdownMenuItem(
+                            value: h.id,
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: Text(
+                              h.name,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: focus.selectHabit,
+                    ),
+                    shrinks: true,
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// A small − and + pair, like the Mac's stepper.
+class _Stepper extends StatelessWidget {
+  final String less, more;
+  final VoidCallback onLess, onMore;
+  const _Stepper({
+    required this.less,
+    required this.more,
+    required this.onLess,
+    required this.onMore,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    Widget half(String tip, IconData icon, VoidCallback onTap) => Tooltip(
+      message: tip,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(width: 28, height: 26, child: Icon(icon, size: 16)),
+      ),
+    );
+    return Material(
+      color: scheme.onSurface.withValues(alpha: 0.1),
+      borderRadius: BorderRadius.circular(7),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          half(less, Icons.remove, onLess),
+          Container(width: 1, height: 16, color: scheme.outlineVariant),
+          half(more, Icons.add, onMore),
+        ],
+      ),
     );
   }
 }
@@ -354,85 +392,132 @@ class _Stats extends StatelessWidget {
   Widget _build(BuildContext context) {
     final repo = AppScope.of(context).repo;
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final today = dateOnly(DateTime.now());
     final sessions = repo.focusSessions;
     final todays = sessions.where((s) => dateOnly(s.start) == today).toList();
     final weekStart = addDays(today, -6);
     final week = sessions.where((s) => !s.start.isBefore(weekStart)).toList();
+    final recent = sessions.take(20).toList();
 
     String minutesLabel(int m) => m >= 60 ? '${m ~/ 60}h ${m % 60}m' : '${m}m';
 
-    Widget stat(String label, String value) => Expanded(
-      child: Column(
-        children: [
-          Text(value, style: theme.textTheme.headlineSmall),
-          Text(
-            label,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.outline,
+    Widget tile(String value, String label, IconData icon, Color color) =>
+        Expanded(
+          child: _Panel(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+            child: Column(
+              children: [
+                Icon(icon, color: color, size: 20),
+                const SizedBox(height: 4),
+                Text(
+                  value,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
-    );
+        );
 
-    return SmoothScroll(
-      builder: (_, scroll) => ListView(
-        controller: scroll,
-        padding: const EdgeInsets.all(16),
-        children: [
-          const TomatoRow(),
-          const SizedBox(height: 24),
-          const RewardsCard(),
-          const SizedBox(height: 24),
-          Text('Overview', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              stat('Sessions today', '${todays.length}'),
-              stat(
-                'Today',
-                minutesLabel(todays.fold(0, (a, s) => a + s.minutes)),
-              ),
-              stat(
-                'Last 7 days',
-                minutesLabel(week.fold(0, (a, s) => a + s.minutes)),
-              ),
-            ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            tile(
+              '${todays.length}',
+              todays.length == 1 ? 'session today' : 'sessions today',
+              Icons.timer_outlined,
+              scheme.primary,
+            ),
+            const SizedBox(width: 10),
+            tile(
+              minutesLabel(todays.fold(0, (a, s) => a + s.minutes)),
+              'focused today',
+              Icons.wb_sunny_outlined,
+              Colors.orange,
+            ),
+            const SizedBox(width: 10),
+            tile(
+              minutesLabel(week.fold(0, (a, s) => a + s.minutes)),
+              'in the last 7 days',
+              Icons.calendar_month_outlined,
+              Colors.purple.shade300,
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Text(
+          'Recent sessions',
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
           ),
-          const SizedBox(height: 24),
-          Text('Recent sessions', style: theme.textTheme.titleMedium),
-          if (sessions.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(
-                'Your finished focus sessions will show up here.',
-                style: TextStyle(color: theme.colorScheme.outline),
-              ),
+        ),
+        const SizedBox(height: 10),
+        if (sessions.isEmpty)
+          Text(
+            'Your finished focus sessions will show up here.',
+            style: TextStyle(color: scheme.onSurfaceVariant),
+          )
+        else
+          _Panel(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              children: [
+                for (final (i, s) in recent.indexed) ...[
+                  if (i > 0) const Divider(height: 1),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                s.habitId == null
+                                    ? 'Focus'
+                                    : (repo.habit(s.habitId!)?.name ?? 'Focus'),
+                              ),
+                              Text(
+                                '${relativeDate(s.start, DateTime.now())} · ${clockLabel(context, s.start)}',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          '${s.minutes} min',
+                          style: TextStyle(
+                            color: scheme.onSurfaceVariant,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
             ),
-          for (final s in sessions.take(20))
-            ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.timer_outlined),
-              title: Text(
-                s.habitId == null
-                    ? 'Focus'
-                    : (repo.habit(s.habitId!)?.name ?? 'Focus'),
-              ),
-              subtitle: Text(
-                '${relativeDate(s.start, DateTime.now())} · ${clockLabel(context, s.start)}',
-              ),
-              trailing: Text('${s.minutes} min'),
-            ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 }
 
-/// The current phase's length. Type a number, or use the − and + buttons
-/// beside it.
+/// The current phase's length. Type a number, or use the − and + beside it.
 class _MinutesField extends StatefulWidget {
   final FocusController focus;
   const _MinutesField({required this.focus});
@@ -485,21 +570,24 @@ class _MinutesFieldState extends State<_MinutesField> {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: 96,
+    width: 60,
     child: TextField(
       controller: _controller,
       focusNode: _focusNode,
-      textAlign: TextAlign.center,
+      textAlign: TextAlign.end,
       keyboardType: TextInputType.number,
       inputFormatters: [
         FilteringTextInputFormatter.digitsOnly,
         LengthLimitingTextInputFormatter(3),
       ],
-      style: Theme.of(context).textTheme.titleMedium,
-      decoration: const InputDecoration(
-        suffixText: 'min',
+      style: const TextStyle(
+        fontSize: 14,
+        fontFeatures: [FontFeature.tabularFigures()],
+      ),
+      decoration: InputDecoration(
         isDense: true,
-        border: OutlineInputBorder(),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
       ),
       // Counts straight away, since clicking Start doesn't always end editing.
       onChanged: (typed) {

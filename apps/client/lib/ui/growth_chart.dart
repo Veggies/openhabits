@@ -367,10 +367,10 @@ class _WeekGridState extends State<_WeekGrid> {
       // you changed your version of the habit. The inner square's corners
       // follow the ring's (10 minus the 4 inset), so the gap is even.
       final changed = _changeIn(h, weeks[i]) != null;
-      // Hover with a mouse, or tap, to see the week's details.
+      // Click or tap a square to see the week's details. Like every label
+      // in the app, it doesn't pop up on hover.
       return Tooltip(
         message: _describe(h, weeks[i], w, today),
-        waitDuration: const Duration(milliseconds: 150),
         triggerMode: TooltipTriggerMode.tap,
         showDuration: const Duration(seconds: 6),
         child: Container(

@@ -37,15 +37,11 @@ class _TasksPageState extends State<TasksPage> {
   Widget build(BuildContext context) {
     final wide = isWide(context);
     final theme = Theme.of(context);
-    final picker = SegmentedButton<bool>(
-      showSelectedIcon: false,
-      segments: const [
-        ButtonSegment(value: false, label: Text('List')),
-        ButtonSegment(value: true, label: Text('Matrix')),
-      ],
-      selected: {_matrix},
-      onSelectionChanged: (s) => setState(() {
-        _matrix = s.first;
+    final picker = MacSegmented<bool>(
+      segments: const [(false, 'List'), (true, 'Matrix')],
+      selected: _matrix,
+      onChanged: (matrix) => setState(() {
+        _matrix = matrix;
         if (!_matrix) _showFinished = false;
       }),
     );

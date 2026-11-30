@@ -132,7 +132,14 @@ ThemeData _theme(Color seed, Brightness brightness) => ThemeData(
   splashFactory: NoSplash.splashFactory,
   // Draws country flags, which Windows' emoji font doesn't have.
   fontFamilyFallback: const [flagFontFamily],
+  // Nothing pops up when the pointer rests on something. The labels are
+  // still there for screen readers, and a long press still shows them on a
+  // touch screen. (Hiding tooltips outright would take the labels too.)
+  tooltipTheme: const TooltipThemeData(waitDuration: hoverNever),
 );
+
+/// Long enough that a hover label never appears.
+const hoverNever = Duration(days: 365);
 
 /// Shows the setup wizard until it has been completed on this device.
 class _Root extends StatefulWidget {

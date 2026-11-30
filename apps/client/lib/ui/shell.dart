@@ -123,21 +123,17 @@ class _TopBar extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          SegmentedButton<AppTab>(
-            showSelectedIcon: false,
+          MacSegmented<AppTab>(
             segments: const [
-              ButtonSegment(value: AppTab.habits, label: Text('Today')),
-              ButtonSegment(value: AppTab.tasks, label: Text('Tasks')),
-              ButtonSegment(value: AppTab.progress, label: Text('Progress')),
-              ButtonSegment(value: AppTab.reflect, label: Text('Reflect')),
-              ButtonSegment(value: AppTab.focus, label: Text('Focus')),
+              (AppTab.habits, 'Today'),
+              (AppTab.tasks, 'Tasks'),
+              (AppTab.progress, 'Progress'),
+              (AppTab.reflect, 'Reflect'),
+              (AppTab.focus, 'Focus'),
             ],
-            // Settings isn't a tab here, so no segment is picked while it's open.
-            emptySelectionAllowed: true,
-            selected: {if (nav.tab != AppTab.settings) nav.tab},
-            onSelectionChanged: (s) {
-              if (s.isNotEmpty) nav.go(s.first);
-            },
+            // Settings isn't a tab here, so nothing is picked while it's open.
+            selected: nav.tab == AppTab.settings ? null : nav.tab,
+            onChanged: nav.go,
           ),
           Positioned(
             left: 16,
@@ -209,14 +205,10 @@ class ReflectPage extends StatelessWidget {
     return ListenableBuilder(
       listenable: nav,
       builder: (context, _) {
-        final picker = SegmentedButton<bool>(
-          showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(value: false, label: Text('Weekly review')),
-            ButtonSegment(value: true, label: Text('Scorecard')),
-          ],
-          selected: {nav.scorecard},
-          onSelectionChanged: (s) => nav.showScorecard(s.first),
+        final picker = MacSegmented<bool>(
+          segments: const [(false, 'Weekly review'), (true, 'Scorecard')],
+          selected: nav.scorecard,
+          onChanged: nav.showScorecard,
         );
         return Scaffold(
           appBar: isWide(context) ? null : AppBar(title: const Text('Reflect')),
