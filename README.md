@@ -68,7 +68,7 @@ Then open `http://<your-server>:8080` in a browser and create your account. The 
 
 | | |
 |---|---|
-| **Windows** | Download the Windows zip from [Releases](https://github.com/Veggies/openhabits/releases), unzip it, and open `openhabits.exe`. If Windows warns about an unknown publisher, choose *More info → Run anyway*. |
+| **Windows** | Download `OpenHabits-…-windows-x64-setup.exe` from [Releases](https://github.com/Veggies/openhabits/releases) and open it. It installs just for you, so you won't need admin rights, and it adds OpenHabits to the Start Menu. To update, run the newer installer the same way. If Windows warns about an unknown publisher, choose *More info → Run anyway*. If you'd rather not install anything, the Windows zip has the same app: unzip it and open `openhabits.exe`. |
 | **Linux** | Download the Linux archive from [Releases](https://github.com/Veggies/openhabits/releases), unpack it, and open `openhabits`. |
 | **Mac** | Install with [Homebrew](https://brew.sh): `brew install --cask veggies/openhabits/openhabits`. Or download the Mac zip from [Releases](https://github.com/Veggies/openhabits/releases), unzip it, and move OpenHabits to Applications. |
 | **iPhone and iPad** | Coming soon to the App Store. |
@@ -84,7 +84,7 @@ The app also works as a command, called `openhabits` if you installed with Homeb
 | | |
 |---|---|
 | **Mac** | `openhabits summary` with Homebrew, or `/Applications/OpenHabits.app/Contents/MacOS/OpenHabits summary` |
-| **Windows** | `.\openhabits.exe summary`, in PowerShell in the folder you unzipped |
+| **Windows** | `& "$env:LOCALAPPDATA\Programs\OpenHabits\openhabits.exe" summary` in PowerShell if you used the installer, or `.\openhabits.exe summary` in the folder you unzipped |
 | **Linux** | `./openhabits summary`, in the folder you unpacked. It needs a desktop session, so it won't run over a plain SSH connection. |
 
 `summary` prints everything worth looking over as JSON: each habit with its plan, streak, recent days and how it's going, plus your scorecard, weekly reviews, focus sessions, rewards and tasks. Other commands make changes, such as `check Read`, `day-off Gym --day tomorrow`, `edit-habit Read --start-small "Read ten pages"` or `add-task "Pay the rent" --due 2026-12-04 --important`. Changes sync like anything you tap in the app, and if the app is open it shows them within a couple of seconds. Run it with `help` to see every command.
