@@ -145,7 +145,9 @@ extension AppModel {
                 crossingTasks.remove(task.id)
                 finishedNotice = FinishedNotice(task: task)
             }
-            if lastOfToday {
+            // Checked once it's saved, so ticking two tasks quickly still
+            // celebrates the moment the list is clear.
+            if repo.tasks(in: .today).isEmpty && crossingTasks.isEmpty {
                 confetti = ConfettiBurst(colors: [.green, .yellow, .blue, .pink], big: false)
             }
         }
@@ -189,6 +191,9 @@ struct Burst: View {
                         }
                     }
                 } keyframes: { _ in
+                    // Back to the start first: the animator keeps the value
+                    // the last burst ended on.
+                    MoveKeyframe(0)
                     CubicKeyframe(1, duration: 0.6)
                 }
                 .allowsHitTesting(false)
@@ -249,6 +254,7 @@ struct TodayRing: View {
     let total: Int
     var size: CGFloat = 44
     var showsCount = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let fraction = total == 0 ? 0 : Double(done) / Double(total)
@@ -267,7 +273,7 @@ struct TodayRing: View {
             }
         }
         .frame(width: size, height: size)
-        .animation(.spring(response: 0.6, dampingFraction: 0.6), value: done)
+        .animation(reduceMotion ? nil : .spring(response: 0.6, dampingFraction: 0.6), value: done)
         .accessibilityElement()
         .accessibilityLabel("\(done) of \(total) habits done today")
     }

@@ -5,6 +5,7 @@ import SwiftUI
 /// them all off quickly. Today is ringed, wherever it falls in the week.
 struct HabitsView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var editing: EditorTarget?
     @State private var checkIns: CheckInQueue?
     @State private var confirmingDelete: Habit?
@@ -112,7 +113,7 @@ struct HabitsView: View {
                         }
                         .listRowBackground(LinearGradient(
                             colors: [.green.opacity(0.18), .yellow.opacity(0.18)], startPoint: .leading, endPoint: .trailing))
-                        .transition(.opacity.combined(with: .move(edge: .top)))
+                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
                     }
                     habitSection(breaking.isEmpty && notToday.isEmpty ? nil : "Building", building, days)
                     habitSection(building.isEmpty && notToday.isEmpty ? nil : "Breaking", breaking, days)
@@ -598,6 +599,7 @@ private struct RowIcon: View {
 struct HabitNote: View {
     let text: String?
     let color: Color
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if let text {
@@ -609,7 +611,7 @@ struct HabitNote: View {
                 .padding(.vertical, 8)
                 .background(color.opacity(0.13), in: .rect(cornerRadius: 12))
                 .id(text)
-                .transition(.opacity.combined(with: .move(edge: .top)))
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
         }
     }
 }

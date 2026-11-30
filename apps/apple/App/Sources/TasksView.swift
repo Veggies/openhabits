@@ -507,6 +507,7 @@ private struct TickButton: View {
 /// the line draws across from the left before the task moves to Finished.
 struct TaskTitle: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let task: TaskItem
 
     var body: some View {
@@ -520,7 +521,8 @@ struct TaskTitle: View {
                     Text(task.title)
                         .strikethrough()
                         .foregroundStyle(.secondary)
-                        .transition(.modifier(active: Uncover(amount: 0), identity: Uncover(amount: 1)))
+                        .transition(reduceMotion ? .identity
+                            : .modifier(active: Uncover(amount: 0), identity: Uncover(amount: 1)))
                 }
             }
     }
