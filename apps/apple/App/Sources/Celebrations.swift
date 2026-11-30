@@ -116,6 +116,14 @@ extension AppModel {
         }
     }
 
+    /// The line under a habit: what ticking it off just meant, or a
+    /// welcome if you've just added it.
+    func note(for habit: Habit) -> String? {
+        if let cheer, cheer.habitId == habit.id { return cheer.text }
+        if welcomeHabit == habit.id { return Cheer.welcome(for: habit) }
+        return nil
+    }
+
     /// Unticking today takes the habit's note away, quietly.
     func uncelebrate(_ habitId: String) {
         if cheer?.habitId == habitId { withAnimation(.smooth) { cheer = nil } }

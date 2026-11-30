@@ -204,14 +204,17 @@ struct HabitsView: View {
     /// habit's name opens its page.
     @ViewBuilder
     private func habitLink(_ habit: Habit, _ days: [Date]) -> some View {
+        // Read here, where the list redraws, and handed down to the row.
+        let note = app.note(for: habit)
+        let welcomed = app.welcomeHabit == habit.id
         #if os(macOS)
-        HabitRow(habit: habit, days: days) {
+        HabitRow(habit: habit, days: days, note: note, welcomed: welcomed) {
             withAnimation(.smooth(duration: 0.32)) { app.previewHabit = habit.id }
         }
 
         #else
         NavigationLink(value: habit.id) {
-            HabitRow(habit: habit, days: days)
+            HabitRow(habit: habit, days: days, note: note, welcomed: welcomed)
         }
         #endif
     }
@@ -421,6 +424,11 @@ private func dayLabel(_ weekday: Int) -> String {
 struct HabitRow: View {
     let habit: Habit
     let days: [Date]
+    /// The line under the habit: what ticking it off just meant, or a
+    /// welcome (see AppModel.note(for:)).
+    var note: String? = nil
+    /// Just added: the icon pops in and today's circle breathes.
+    var welcomed = false
     /// Opens the habit's page when its name is clicked (Mac).
     var open: (() -> Void)? = nil
     @Environment(AppModel.self) private var app
@@ -448,7 +456,7 @@ struct HabitRow: View {
             : detailLine(habit, repo: repo, includeTime: false)
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 12) {
-                RowIcon(habit: habit, size: 36)
+                RowIcon(habit: habit, size: 36, welcomed: welcomed)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(habit.name)
@@ -477,11 +485,11 @@ struct HabitRow: View {
             }
             HStack(spacing: 0) {
                 ForEach(days, id: \.self) { day in
-                    DayCircle(habit: habit, day: day, isToday: day == app.repo.today, labelled: true)
+                    DayCircle(habit: habit, day: day, isToday: day == app.repo.today, labelled: true, welcomed: welcomed)
                         .frame(maxWidth: .infinity)
                 }
             }
-            HabitNote(habit: habit)
+            HabitNote(text: note, color: habit.tint)
         }
         .padding(.vertical, 6)
         .accessibilityElement(children: .contain)
@@ -495,7 +503,7 @@ struct HabitRow: View {
             : detailLine(habit, repo: repo)
 
         let name = HStack(spacing: 12) {
-            RowIcon(habit: habit, size: 34)
+            RowIcon(habit: habit, size: 34, welcomed: welcomed)
             VStack(alignment: .leading, spacing: 1) {
                 Text(habit.name)
                     .font(.body.weight(.medium))
@@ -515,7 +523,7 @@ struct HabitRow: View {
 
         let week = HStack(spacing: 0) {
             ForEach(days, id: \.self) { day in
-                DayCircle(habit: habit, day: day, isToday: day == app.repo.today)
+                DayCircle(habit: habit, day: day, isToday: day == app.repo.today, welcomed: welcomed)
             }
         }
 
@@ -532,7 +540,7 @@ struct HabitRow: View {
                     week
                 }
             }
-            HabitNote(habit: habit).padding(.leading, 46)
+            HabitNote(text: note, color: habit.tint).padding(.leading, 46)
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .contain)
@@ -570,15 +578,15 @@ struct StreakBadge: View {
 private struct RowIcon: View {
     let habit: Habit
     let size: CGFloat
-    @Environment(AppModel.self) private var app
+    let welcomed: Bool
     @State private var pops = 0
 
     var body: some View {
         HabitIcon(icon: habit.icon, color: habit.color, size: size)
             .pop(pops)
             .overlay { Burst(trigger: pops, color: habit.tint, size: size, big: true) }
-            .task(id: app.welcomeHabit) {
-                guard app.welcomeHabit == habit.id else { return }
+            .task(id: welcomed) {
+                guard welcomed else { return }
                 try? await Task.sleep(for: .milliseconds(350))
                 pops += 1
             }
@@ -588,17 +596,10 @@ private struct RowIcon: View {
 /// The line under a habit: what ticking it off just meant, or a welcome
 /// for one you've just added.
 struct HabitNote: View {
-    let habit: Habit
-    @Environment(AppModel.self) private var app
+    let text: String?
+    let color: Color
 
     var body: some View {
-        let text: String? = if let cheer = app.cheer, cheer.habitId == habit.id {
-            cheer.text
-        } else if app.welcomeHabit == habit.id {
-            Cheer.welcome(for: habit)
-        } else {
-            nil
-        }
         if let text {
             Text(text)
                 .font(.footnote)
@@ -606,7 +607,7 @@ struct HabitNote: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
-                .background(habit.tint.opacity(0.13), in: .rect(cornerRadius: 12))
+                .background(color.opacity(0.13), in: .rect(cornerRadius: 12))
                 .id(text)
                 .transition(.opacity.combined(with: .move(edge: .top)))
         }
@@ -621,6 +622,8 @@ struct DayCircle: View {
     let isToday: Bool
     /// Shows the day's letter under the circle (iPhone).
     var labelled = false
+    /// The habit was just added, so today's circle breathes until ticked.
+    var welcomed = false
     @Environment(AppModel.self) private var app
     /// Goes up each time you tick today, to play the pop and the burst.
     @State private var pops = 0
@@ -677,7 +680,7 @@ struct DayCircle: View {
             }
             .frame(width: size, height: size)
             .overlay {
-                if due && !done && app.welcomeHabit == habit.id { InviteRing(color: habit.tint) }
+                if due && !done && welcomed { InviteRing(color: habit.tint) }
             }
             .pop(pops)
             .overlay { Burst(trigger: pops, color: habit.tint, size: size, big: app.lastTickWasBig) }
