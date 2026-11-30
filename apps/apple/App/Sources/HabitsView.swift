@@ -405,15 +405,20 @@ struct HabitRow: View {
         #endif
     }
 
+    /// A note in orange when you missed the habit last time it was due. It
+    /// goes under the plan rather than in its place, so you can still see
+    /// the small version and the cue, which is what helps you not miss twice.
+    private var missedNote: String? {
+        guard app.repo.missedLastTime(habit) else { return nil }
+        return habit.isQuit ? "Yesterday wasn't a clear day" : "You missed this last time"
+    }
+
     /// iPhone: the name with its time beside it, the plan underneath
     /// (wrapping rather than cut off), and the week spread across the row
     /// with each day labelled under its circle.
     private var phoneRow: some View {
         let repo = app.repo
-        let missed = repo.missedLastTime(habit)
-        let detail = missed
-            ? (habit.isQuit ? "Yesterday wasn't a clear day" : "You missed this last time")
-            : detailLine(habit, repo: repo, includeTime: false)
+        let detail = detailLine(habit, repo: repo, includeTime: false)
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 12) {
                 HabitIcon(icon: habit.icon, color: habit.color, size: 36)
@@ -435,8 +440,14 @@ struct HabitRow: View {
                     if !detail.isEmpty {
                         Text(detail)
                             .font(.footnote)
-                            .foregroundStyle(missed ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                            .foregroundStyle(.secondary)
                             .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if let missedNote {
+                        Text(missedNote)
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -456,10 +467,7 @@ struct HabitRow: View {
 
     private var wideRow: some View {
         let repo = app.repo
-        let missed = repo.missedLastTime(habit)
-        let detail = missed
-            ? (habit.isQuit ? "Yesterday wasn't a clear day" : "You missed this last time")
-            : detailLine(habit, repo: repo)
+        let detail = detailLine(habit, repo: repo)
 
         let name = HStack(spacing: 12) {
             HabitIcon(icon: habit.icon, color: habit.color, size: 34)
@@ -470,7 +478,13 @@ struct HabitRow: View {
                 if !detail.isEmpty {
                     Text(detail)
                         .font(.footnote)
-                        .foregroundStyle(missed ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                if let missedNote {
+                    Text(missedNote)
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
                         .lineLimit(1)
                 }
             }

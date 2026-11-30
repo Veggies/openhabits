@@ -496,24 +496,19 @@ class _HabitRow extends StatelessWidget {
       );
     }
 
-    // If you missed it last time, the second line says so instead, in
-    // amber. Hovering shows the full "never miss twice" message.
+    // If you missed it last time, a note in amber goes under the plan
+    // (not in its place, so the small version and the cue still show).
+    // Hovering it shows the full "never miss twice" message.
     final missed = !checkedToday && repo.missedLastTime(habit);
-    final String line;
-    final String hover;
-    if (missed) {
-      line = habit.isQuit
-          ? "Yesterday wasn't a clear day"
-          : 'You missed this last time';
-      hover = habit.isQuit
-          ? "Yesterday wasn't marked as a clear day. Try to stay clear today, so it doesn't happen two days in a row."
-          : plan.twoMinute.isNotEmpty
-          ? 'You missed this last time, so try not to miss it two days in a row. Even the small version counts: "${plan.twoMinute}".'
-          : 'You missed this last time, so try not to miss it two days in a row. Even doing a tiny bit counts.';
-    } else {
-      line = details;
-      hover = plan.sizeHistory.length > 1 ? versionLine(plan) : details;
-    }
+    final missedLine = habit.isQuit
+        ? "Yesterday wasn't a clear day"
+        : 'You missed this last time';
+    final missedHover = habit.isQuit
+        ? "Yesterday wasn't marked as a clear day. Try to stay clear today, so it doesn't happen two days in a row."
+        : plan.twoMinute.isNotEmpty
+        ? 'You missed this last time, so try not to miss it two days in a row. Even the small version counts: "${plan.twoMinute}".'
+        : 'You missed this last time, so try not to miss it two days in a row. Even doing a tiny bit counts.';
+    final hover = plan.sizeHistory.length > 1 ? versionLine(plan) : details;
 
     final nameColumn = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -537,15 +532,23 @@ class _HabitRow extends StatelessWidget {
             ],
           ],
         ),
-        if (line.isNotEmpty)
+        if (details.isNotEmpty)
           Tooltip(
             message: hover,
             child: Text(
-              line,
-              style: missed
-                  ? small?.copyWith(color: Colors.amber.shade800)
-                  : small,
+              details,
+              style: small,
               maxLines: wide ? 1 : 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        if (missed)
+          Tooltip(
+            message: missedHover,
+            child: Text(
+              missedLine,
+              style: small?.copyWith(color: Colors.amber.shade800),
+              maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
           ),
