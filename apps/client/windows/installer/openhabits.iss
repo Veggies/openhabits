@@ -48,8 +48,10 @@ UninstallDisplayName=OpenHabits
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-; Closes OpenHabits if it's open, so an update can replace its files.
-CloseApplications=yes
+; Closes OpenHabits if it's open, so an update can replace its files. "force"
+; because the app doesn't answer Windows' polite request to close; its data
+; is in SQLite, which copes with being closed suddenly.
+CloseApplications=force
 RestartApplications=no
 
 [Languages]

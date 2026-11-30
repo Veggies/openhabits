@@ -37,16 +37,25 @@ jobs:
       - run: flutter pub get
       - run: flutter build windows --release
         working-directory: apps/client
+      # Flutter apps need Microsoft's C++ runtime, which a fresh copy of
+      # Windows may not have. Putting it next to the app means nobody has to
+      # install it separately (or need admin rights to).
+      - name: Add the C++ runtime
+        shell: pwsh
+        run: |
+          foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+            Copy-Item "$env:WINDIR\System32\$dll" apps/client/build/windows/x64/runner/Release/
+          }
       - name: Package
         shell: pwsh
         run: Compress-Archive -Path apps/client/build/windows/x64/runner/Release/* -DestinationPath "OpenHabits-$env:VERSION-windows-x64.zip"
       - name: Build the installer
         shell: pwsh
         run: |
-          choco install innosetup --no-progress -y
-          $iscc = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe" | Select-Object -First 1
-          if (-not $iscc) { throw "Inno Setup didn't install" }
-          & $iscc.FullName "/DAppVersion=$($env:VERSION -replace '^v', '')" "/DOutputName=OpenHabits-$env:VERSION-windows-x64-setup" apps/client/windows/installer/openhabits.iss
+          # Pinned, so a release is never built by a compiler nobody chose.
+          choco install innosetup --version 6.7.1 --no-progress -y
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $iscc "/DAppVersion=$($env:VERSION -replace '^v', '')" "/DOutputName=OpenHabits-$env:VERSION-windows-x64-setup" apps/client/windows/installer/openhabits.iss
           if ($LASTEXITCODE -ne 0) { throw "The installer didn't build" }
           Move-Item apps/client/build/installer/*.exe .
       # Installs it the way a person would (but silently), checks everything
@@ -60,7 +69,7 @@ jobs:
           $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{5E4D5C54-815E-4B8B-9F3B-FF7E57B278FE}_is1"
 
           Start-Process $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
-          foreach ($path in "$app\openhabits.exe", "$app\flutter_windows.dll", "$app\data\app.so", $shortcut, $key) {
+          foreach ($path in "$app\openhabits.exe", "$app\flutter_windows.dll", "$app\vcruntime140.dll", "$app\data\app.so", $shortcut, $key) {
             if (-not (Test-Path $path)) { throw "Missing after install: $path" }
           }
 
