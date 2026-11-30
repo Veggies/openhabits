@@ -88,7 +88,9 @@ class _HabitEditorState extends State<HabitEditor> {
     final repo = AppScope.of(context).repo;
     final fields = _fields();
     if (widget.existing == null) {
-      repo.createHabit(fields);
+      final id = repo.createHabit(fields);
+      // It pops in with a welcome note (see Celebrations.welcome).
+      AppScope.of(context).celebrations.welcome(id);
     } else {
       final existing = repo.habit(widget.existing!.id)!;
       final changed = {

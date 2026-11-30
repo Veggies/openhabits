@@ -43,6 +43,7 @@ dependencies:
   timezone: ^0.11.2
   flutter_timezone: ^5.1.1
   emoji_picker_flutter: ^4.5.4
+  ffi: ^2.2.0
 
 dev_dependencies:
   server:
@@ -63,6 +64,9 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
+  assets:
+    # The tick you hear when you tick something off (tool/make_tick_sound.py).
+    - assets/sounds/tick.wav
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
