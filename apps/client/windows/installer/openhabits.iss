@@ -71,5 +71,11 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 Name: "{autoprograms}\OpenHabits"; Filename: "{app}\openhabits.exe"; AppUserModelID: "{#AppUserModelId}"; AppUserModelToastActivatorCLSID: "{#ToastGuid}"
 Name: "{autodesktop}\OpenHabits"; Filename: "{app}\openhabits.exe"; Tasks: desktopicon
 
+[UninstallRun]
+; The uninstaller doesn't close the app the way an update does, so without
+; this, uninstalling while it's open leaves its files behind. Only closes
+; the copy installed here, not one run from the zip.
+Filename: "powershell.exe"; Parameters: "-NoProfile -NonInteractive -Command ""$p = Get-Process openhabits -ErrorAction SilentlyContinue | Where-Object {{ $_.Path -like '{app}\*' }; $p | Stop-Process -Force; $p | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue"""; Flags: runhidden; RunOnceId: "CloseOpenHabits"
+
 [Run]
 Filename: "{app}\openhabits.exe"; Description: "Open OpenHabits now"; Flags: nowait postinstall skipifsilent
