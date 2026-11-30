@@ -375,7 +375,26 @@ void main() {
     final icon = tester.widget<Icon>(gear);
     expect(icon.icon!.fontFamily, startsWith('MaterialSymbols'));
     expect(icon.size, 20);
-    expect(IconTheme.of(tester.element(gear)).weight, iconWeight);
+    final style = IconTheme.of(tester.element(gear));
+    expect(style.weight, iconWeight);
+    // It keeps the theme's colour rather than turning black.
+    final scheme = Theme.of(tester.element(gear)).colorScheme;
+    expect(style.color, isNot(Colors.black));
+    expect([scheme.onSurface, scheme.onSurfaceVariant], contains(style.color));
+  });
+
+  testWidgets('in dark mode the Settings gear is light, so it shows', (
+    tester,
+  ) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await pumpApp(tester, const Size(1400, 900));
+    final gear = find.descendant(
+      of: find.byTooltip('Settings'),
+      matching: find.byType(Icon),
+    );
+    final color = IconTheme.of(tester.element(gear)).color!;
+    expect(color.computeLuminance(), greaterThan(0.4));
   });
 
   testWidgets('the tour can be taken again from Settings', (tester) async {
