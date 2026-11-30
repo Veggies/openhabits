@@ -261,7 +261,9 @@ class _HabitList extends StatelessWidget {
             ),
           ),
         AnimatedSize(
-          duration: const Duration(milliseconds: 300),
+          duration: reduceMotion(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 300),
           curve: Curves.easeOut,
           child: progress.total > 0 && progress.done == progress.total
               ? Container(
@@ -724,7 +726,9 @@ class _HabitRow extends StatelessWidget {
               // What ticking it off just meant, or a welcome for a habit
               // you've just added.
               AnimatedSize(
-                duration: const Duration(milliseconds: 300),
+                duration: reduceMotion(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 300),
                 curve: Curves.easeOut,
                 alignment: Alignment.topCenter,
                 child: note == null

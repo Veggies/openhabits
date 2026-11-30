@@ -261,7 +261,10 @@ class _TaskListState extends State<_TaskList> {
   /// moment, crossed out.
   List<TaskItem> _inGroup(Repo repo, TaskGroup group, Celebrations c) {
     final tasks = repo.tasksIn(group);
-    for (final MapEntry(key: id, value: was) in c.crossing.entries) {
+    // Put back in the order they were in, top first.
+    final entries = c.crossing.entries.toList()
+      ..sort((a, b) => a.value.index.compareTo(b.value.index));
+    for (final MapEntry(key: id, value: was) in entries) {
       if (was.group != group) continue;
       final task = repo.tasks.where((t) => t.id == id).firstOrNull;
       if (task == null || !task.done || tasks.any((t) => t.id == id)) {
@@ -739,8 +742,10 @@ class TaskTile extends StatelessWidget {
 
   Widget _build(BuildContext context) {
     final repo = AppScope.of(context).repo;
-    final crossing = AppScope.of(context).celebrations.crossing
-        .containsKey(task.id);
+    // Undo reopens it straight away, without the line.
+    final crossing =
+        task.done &&
+        AppScope.of(context).celebrations.crossing.containsKey(task.id);
     final theme = Theme.of(context);
     final due = dueText(task, repo.today, hidingToday: inToday);
     return GestureDetector(

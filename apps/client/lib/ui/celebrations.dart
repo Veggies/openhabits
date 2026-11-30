@@ -172,11 +172,19 @@ class Celebrations extends ChangeNotifier {
     final open = repo.tasksIn(TaskGroup.today);
     final lastOfToday = open.length == 1 && open.single.id == task.id;
     if (group != null) {
-      final index = repo.tasksIn(group).indexWhere((t) => t.id == task.id);
+      // Its place in the list as shown, counting tasks still being crossed
+      // out above it, so quick ticks keep their order.
+      var index = repo.tasksIn(group).indexWhere((t) => t.id == task.id);
+      final earlier = [
+        for (final c in crossing.values)
+          if (c.group == group) c.index,
+      ]..sort();
+      for (final at in earlier) {
+        if (at <= index) index++;
+      }
       crossing[task.id] = (group: group, index: index);
     }
     repo.setTaskDone(task.id, true);
-    _playTick();
     _after(const Duration(milliseconds: 700), () => crossing.remove(task.id));
     if (lastOfToday) {
       _throw(
@@ -186,6 +194,7 @@ class Celebrations extends ChangeNotifier {
         ),
       );
     }
+    _playTick();
     notifyListeners();
   }
 
@@ -214,8 +223,12 @@ class Celebrations extends ChangeNotifier {
     _timers.add(timer);
   }
 
+  /// Never lets a problem with the sound (or reading its setting) get in
+  /// the way of ticking something off.
   void _playTick() {
-    if (soundOn) TickSound.play();
+    try {
+      if (soundOn) TickSound.play();
+    } catch (_) {}
   }
 
   @override
@@ -280,12 +293,19 @@ abstract final class TickSound {
     for (final player in [?_linuxPlayer, 'pw-play', 'paplay', 'aplay']) {
       try {
         final args = player == 'aplay' ? ['-q', _path] : [_path];
-        await Process.start(player, args, mode: ProcessStartMode.detached);
-        _linuxPlayer = player;
-        return;
+        final process = await Process.start(player, args);
+        unawaited(process.stdout.drain<void>());
+        unawaited(process.stderr.drain<void>());
+        // Remembered only once it has actually played, so a player that's
+        // installed but can't play (no sound server) gives way to the next.
+        if (await process.exitCode == 0) {
+          _linuxPlayer = player;
+          return;
+        }
       } on ProcessException {
-        if (player == _linuxPlayer) _linuxPlayer = null;
+        // Not installed: try the next one.
       }
+      if (player == _linuxPlayer) _linuxPlayer = null;
     }
     _unavailable = true;
   }
@@ -717,6 +737,9 @@ class _ConfettiLayerState extends State<ConfettiLayer>
   );
   ConfettiBurst? _showing;
 
+  /// The last burst started, so an unrelated redraw never replays it.
+  ConfettiBurst? _handled;
+
   @override
   void initState() {
     super.initState();
@@ -725,7 +748,8 @@ class _ConfettiLayerState extends State<ConfettiLayer>
 
   void _changed() {
     final burst = widget.celebrations.confetti;
-    if (burst == null || burst == _showing) return;
+    if (burst == null || burst == _handled) return;
+    _handled = burst;
     if (reduceMotion(context)) return;
     setState(() => _showing = burst);
     _c.forward(from: 0).whenComplete(() {

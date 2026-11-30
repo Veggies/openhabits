@@ -1,5 +1,6 @@
 import 'package:client/data/local_store.dart';
 import 'package:client/data/repo.dart';
+import 'package:client/ui/celebrations.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -105,5 +106,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("That's everything on today's list."), findsOneWidget);
     expect(find.text('Show finished tasks (1)'), findsOneWidget);
+  });
+
+  testWidgets('quick ticks keep their order while crossed out', (tester) async {
+    final repo = await pumpApp(tester, const Size(420, 900), clock: () => now);
+    for (final title in ['First', 'Second', 'Third']) {
+      repo.addTask(title, due: today);
+    }
+    await go(tester, 'Tasks');
+    double y(String t) => tester.getCenter(find.text(t)).dy;
+    // Top to bottom, as the list shows them.
+    final order = ['First', 'Second', 'Third']
+      ..sort((a, b) => y(a).compareTo(y(b)));
+    final before = [for (final t in order) y(t)];
+
+    // The top two, one straight after the other.
+    await tester.tap(find.byTooltip('Mark ${order[0]} as done'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byTooltip('Mark ${order[1]} as done'));
+    await tester.pump(const Duration(milliseconds: 100));
+    // Both still in place, in the same order, while they're crossed out.
+    expect([for (final t in order) y(t)], before);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('Undo right away takes the line off at once', (tester) async {
+    final repo = await pumpApp(tester, const Size(420, 900), clock: () => now);
+    repo.addTask('Pay the rent', due: today);
+    repo.addTask('Call the dentist', due: today);
+    await go(tester, 'Tasks');
+
+    await tester.tap(find.byTooltip('Mark Pay the rent as done'));
+    // A few frames, so the Undo bar slides in, still within the cross-out.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(StrikingText), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await tester.pump(); // one frame, well inside the cross-out
+    expect(
+      repo.tasks.firstWhere((t) => t.title == 'Pay the rent').done,
+      isFalse,
+    );
+    expect(find.byType(StrikingText), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
   });
 }

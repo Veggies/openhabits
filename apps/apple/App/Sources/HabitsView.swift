@@ -588,7 +588,8 @@ private struct RowIcon: View {
             .overlay { Burst(trigger: pops, color: habit.tint, size: size, big: true) }
             .task(id: welcomed) {
                 guard welcomed else { return }
-                try? await Task.sleep(for: .milliseconds(350))
+                // Stops if you tick it (or leave) before the pop.
+                guard (try? await Task.sleep(for: .milliseconds(350))) != nil else { return }
                 pops += 1
             }
     }

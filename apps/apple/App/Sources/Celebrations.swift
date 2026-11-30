@@ -133,21 +133,28 @@ extension AppModel {
     /// then, after a moment to see it, the task moves to Finished.
     func finishTask(_ task: TaskItem, reduceMotion: Bool) {
         guard !task.done, !crossingTasks.contains(task.id) else { return }
-        let open = repo.tasks(in: .today)
-        let lastOfToday = open.count == 1 && open.first?.id == task.id
-        lastTickWasBig = lastOfToday
+        // Tasks already being crossed out count as finished, so ticking
+        // two quickly still makes the second one the last of the day.
+        let open = repo.tasks(in: .today).filter { !crossingTasks.contains($0.id) }
+        let wasToday = open.contains { $0.id == task.id }
+        lastTickWasBig = wasToday && open.count == 1
         TickSound.play()
         withAnimation(.easeOut(duration: 0.35)) { _ = crossingTasks.insert(task.id) }
         Task {
             try? await Task.sleep(for: .milliseconds(reduceMotion ? 150 : 700))
+            // Deleted, or ticked off elsewhere, in the meantime: just stop
+            // crossing it out.
+            guard let current = repo.tasks.first(where: { $0.id == task.id }), !current.done else {
+                withAnimation { _ = crossingTasks.remove(task.id) }
+                return
+            }
             withAnimation {
                 repo.setTaskDone(task.id, true)
                 crossingTasks.remove(task.id)
-                finishedNotice = FinishedNotice(task: task)
+                finishedNotice = FinishedNotice(task: current)
             }
-            // Checked once it's saved, so ticking two tasks quickly still
-            // celebrates the moment the list is clear.
-            if repo.tasks(in: .today).isEmpty && crossingTasks.isEmpty {
+            // Only when this task was one of today's and nothing is left.
+            if wasToday && repo.tasks(in: .today).isEmpty && crossingTasks.isEmpty {
                 confetti = ConfettiBurst(colors: [.green, .yellow, .blue, .pink], big: false)
             }
         }
