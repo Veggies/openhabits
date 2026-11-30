@@ -42,13 +42,16 @@ class FocusPage extends StatelessWidget {
               ],
             );
           }
-          return ListView(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            children: [
-              timer,
-              const SizedBox(height: 24),
-              const SizedBox(height: 520, child: stats),
-            ],
+          return SmoothScroll(
+            builder: (_, scroll) => ListView(
+              controller: scroll,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              children: [
+                timer,
+                const SizedBox(height: 24),
+                const SizedBox(height: 520, child: stats),
+              ],
+            ),
           );
         },
       ),
@@ -373,54 +376,57 @@ class _Stats extends StatelessWidget {
       ),
     );
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        const TomatoRow(),
-        const SizedBox(height: 24),
-        const RewardsCard(),
-        const SizedBox(height: 24),
-        Text('Overview', style: theme.textTheme.titleMedium),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            stat('Sessions today', '${todays.length}'),
-            stat(
-              'Today',
-              minutesLabel(todays.fold(0, (a, s) => a + s.minutes)),
-            ),
-            stat(
-              'Last 7 days',
-              minutesLabel(week.fold(0, (a, s) => a + s.minutes)),
-            ),
-          ],
-        ),
-        const SizedBox(height: 24),
-        Text('Recent sessions', style: theme.textTheme.titleMedium),
-        if (sessions.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Text(
-              'Your finished focus sessions will show up here.',
-              style: TextStyle(color: theme.colorScheme.outline),
-            ),
+    return SmoothScroll(
+      builder: (_, scroll) => ListView(
+        controller: scroll,
+        padding: const EdgeInsets.all(16),
+        children: [
+          const TomatoRow(),
+          const SizedBox(height: 24),
+          const RewardsCard(),
+          const SizedBox(height: 24),
+          Text('Overview', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              stat('Sessions today', '${todays.length}'),
+              stat(
+                'Today',
+                minutesLabel(todays.fold(0, (a, s) => a + s.minutes)),
+              ),
+              stat(
+                'Last 7 days',
+                minutesLabel(week.fold(0, (a, s) => a + s.minutes)),
+              ),
+            ],
           ),
-        for (final s in sessions.take(20))
-          ListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.timer_outlined),
-            title: Text(
-              s.habitId == null
-                  ? 'Focus'
-                  : (repo.habit(s.habitId!)?.name ?? 'Focus'),
+          const SizedBox(height: 24),
+          Text('Recent sessions', style: theme.textTheme.titleMedium),
+          if (sessions.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(
+                'Your finished focus sessions will show up here.',
+                style: TextStyle(color: theme.colorScheme.outline),
+              ),
             ),
-            subtitle: Text(
-              '${relativeDate(s.start, DateTime.now())} · ${clockLabel(context, s.start)}',
+          for (final s in sessions.take(20))
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.timer_outlined),
+              title: Text(
+                s.habitId == null
+                    ? 'Focus'
+                    : (repo.habit(s.habitId!)?.name ?? 'Focus'),
+              ),
+              subtitle: Text(
+                '${relativeDate(s.start, DateTime.now())} · ${clockLabel(context, s.start)}',
+              ),
+              trailing: Text('${s.minutes} min'),
             ),
-            trailing: Text('${s.minutes} min'),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

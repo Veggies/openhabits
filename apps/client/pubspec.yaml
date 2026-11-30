@@ -69,6 +69,17 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # Country flags. Windows' own emoji font has none, so it shows a flag as
+  # its two letters ("JP"). This is Google's flags-only Noto Color Emoji
+  # (v2.051), used just for flags; other emoji keep the system's look. Its
+  # license (the SIL Open Font License) asks for it to ship with the font.
+  fonts:
+    - family: NotoColorEmojiFlags
+      fonts:
+        - asset: fonts/NotoColorEmoji-flagsonly.ttf
+  assets:
+    - fonts/NotoColorEmoji-LICENSE.txt
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

@@ -193,9 +193,11 @@ class _HabitList extends StatelessWidget {
         if (repo.sizeSuggestion(h) != null) h,
     ];
 
+    // Fills the window, like the Mac app: names take the spare room and
+    // the week sits on the right.
     return CenteredListView(
-      maxWidth: 760,
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
+      maxWidth: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
       children: [
         // On computers there's no title bar, so the page names itself and
         // holds the New habit button.
@@ -342,12 +344,9 @@ String _names(List<Habit> habits) {
 /// Room for each day's circle, so the day labels line up above them.
 const double _daySlot = 38;
 
-/// Width of the name column on wide screens. A fixed width keeps every
-/// habit's circles in the same place, right beside its name.
-const double _nameWidth = 260;
-
-/// The avatar plus the gap after it.
-const double _avatarSlot = 12 + 32 + 10;
+/// The gap after the week on wide screens. The week lines up on the right,
+/// as on the Mac, so every habit's circles sit under the day labels.
+const double _rowEnd = 8;
 
 /// A group of habits (building or breaking) in one card, with the days
 /// labelled once along the top.
@@ -402,14 +401,14 @@ class _Section extends StatelessWidget {
               child: wide
                   ? Row(
                       children: [
-                        SizedBox(
-                          width: _avatarSlot + _nameWidth,
+                        Expanded(
                           child: Padding(
                             padding: const EdgeInsets.only(left: 8),
                             child: heading,
                           ),
                         ),
                         labels,
+                        const SizedBox(width: _rowEnd),
                       ],
                     )
                   // Narrow: each row labels its own days, so the header is
@@ -497,23 +496,14 @@ class _HabitRow extends StatelessWidget {
     }
 
     // If you missed it last time, the second line says so instead, in
-    // amber. Hovering shows the full "never miss twice" message.
+    // amber. Like the Mac app, the line has no hover text; the habit's page
+    // has the rest.
     final missed = !checkedToday && repo.missedLastTime(habit);
-    final String line;
-    final String hover;
-    if (missed) {
-      line = habit.isQuit
-          ? "Yesterday wasn't a clear day"
-          : 'You missed this last time';
-      hover = habit.isQuit
-          ? "Yesterday wasn't marked as a clear day. Try to stay clear today, so it doesn't happen two days in a row."
-          : plan.twoMinute.isNotEmpty
-          ? 'You missed this last time, so try not to miss it two days in a row. Even the small version counts: "${plan.twoMinute}".'
-          : 'You missed this last time, so try not to miss it two days in a row. Even doing a tiny bit counts.';
-    } else {
-      line = details;
-      hover = plan.sizeHistory.length > 1 ? versionLine(plan) : details;
-    }
+    final line = !missed
+        ? details
+        : habit.isQuit
+        ? "Yesterday wasn't a clear day"
+        : 'You missed this last time';
 
     final nameColumn = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -538,16 +528,13 @@ class _HabitRow extends StatelessWidget {
           ],
         ),
         if (line.isNotEmpty)
-          Tooltip(
-            message: hover,
-            child: Text(
-              line,
-              style: missed
-                  ? small?.copyWith(color: Colors.amber.shade800)
-                  : small,
-              maxLines: wide ? 1 : 2,
-              overflow: TextOverflow.ellipsis,
-            ),
+          Text(
+            line,
+            style: missed
+                ? small?.copyWith(color: Colors.amber.shade800)
+                : small,
+            maxLines: wide ? 1 : 2,
+            overflow: TextOverflow.ellipsis,
           ),
       ],
     );
@@ -618,11 +605,12 @@ class _HabitRow extends StatelessWidget {
               ? Row(
                   children: [
                     avatar,
-                    SizedBox(width: _nameWidth, child: nameColumn),
-                    week,
-                    const SizedBox(width: 12),
+                    Expanded(child: nameColumn),
+                    const SizedBox(width: 8),
                     stat,
-                    const Spacer(),
+                    const SizedBox(width: 12),
+                    week,
+                    const SizedBox(width: _rowEnd),
                   ],
                 )
               : Column(

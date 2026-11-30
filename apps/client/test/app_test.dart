@@ -199,10 +199,7 @@ void main() {
     await tester.tap(find.text('Make it bigger'));
     await tester.pumpAndSettle();
     expect(repo.habit(id)!.plan.twoMinute, 'Read five pages');
-    expect(
-      find.byTooltip('Grown from: Read one page  →  Read five pages'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Read five pages'), findsOneWidget);
     expect(find.text('Time for a check-in'), findsNothing);
 
     final scroll = repo.createHabit({
@@ -295,6 +292,34 @@ void main() {
     expect(repo.streak(repo.habits.single), 1);
     expect(find.byTooltip('A streak of 1 day'), findsOneWidget);
   });
+
+  testWidgets(
+    'on a wide window, rows fill it like the Mac, with no hover text on the plan',
+    (tester) async {
+      final repo = await pumpApp(tester, const Size(2400, 900));
+      repo.createHabit({
+        'name': 'Read',
+        'weekdays': [1, 2, 3, 4, 5, 6, 7],
+        'twoMinute': 'Read one page',
+        'stackAfter': 'pour my coffee',
+      });
+      await tester.pumpAndSettle();
+
+      // The week sits at the window's right edge rather than in a centered
+      // column, under its day labels.
+      final today = tester.getCenter(find.byTooltip('Done today'));
+      expect(today.dx, greaterThan(2400 - 400));
+      expect(tester.getCenter(find.text('Today').last).dx, today.dx);
+
+      // The plan line shows as text, with nothing popping up over it.
+      final plan = find.text('Read one page · After I pour my coffee');
+      expect(plan, findsOneWidget);
+      expect(
+        find.ancestor(of: plan, matching: find.byType(Tooltip)),
+        findsNothing,
+      );
+    },
+  );
 
   testWidgets('the tour can be taken again from Settings', (tester) async {
     await pumpApp(tester, const Size(1400, 900));

@@ -68,48 +68,51 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
       final theme = Theme.of(context);
       final suggestion = repo.sizeSuggestion(habit);
 
-      final content = ListView(
-        padding: EdgeInsets.fromLTRB(20, inPanel ? 24 : 8, 20, 40),
-        children: [
-          _Header(habit: habit, showName: inPanel),
-          if (suggestion != null) ...[
+      final content = SmoothScroll(
+        builder: (_, scroll) => ListView(
+          controller: scroll,
+          padding: EdgeInsets.fromLTRB(20, inPanel ? 24 : 8, 20, 40),
+          children: [
+            _Header(habit: habit, showName: inPanel),
+            if (suggestion != null) ...[
+              const SizedBox(height: 16),
+              Card(
+                color: theme.colorScheme.primaryContainer,
+                child: ListTile(
+                  leading: Icon(
+                    suggestion == SizeSuggestion.grow
+                        ? Icons.trending_up
+                        : Icons.trending_down,
+                  ),
+                  title: Text(
+                    suggestion == SizeSuggestion.grow
+                        ? 'Is it starting to feel too easy?'
+                        : 'Make it a little smaller?',
+                  ),
+                  subtitle: Text(
+                    suggestion == SizeSuggestion.grow
+                        ? "You've done it on most days lately. Have a quick look at its size."
+                        : "It's been hard to fit in lately. A smaller version might help.",
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => sizeCheckIn(context, habit, suggestion),
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             Card(
-              color: theme.colorScheme.primaryContainer,
-              child: ListTile(
-                leading: Icon(
-                  suggestion == SizeSuggestion.grow
-                      ? Icons.trending_up
-                      : Icons.trending_down,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: _MonthCalendar(
+                  habit: habit,
+                  month: month,
+                  onMonth: (m) => setState(() => month = m),
                 ),
-                title: Text(
-                  suggestion == SizeSuggestion.grow
-                      ? 'Is it starting to feel too easy?'
-                      : 'Make it a little smaller?',
-                ),
-                subtitle: Text(
-                  suggestion == SizeSuggestion.grow
-                      ? "You've done it on most days lately. Have a quick look at its size."
-                      : "It's been hard to fit in lately. A smaller version might help.",
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => sizeCheckIn(context, habit, suggestion),
               ),
             ),
+            _Plan(habit: habit),
           ],
-          const SizedBox(height: 16),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: _MonthCalendar(
-                habit: habit,
-                month: month,
-                onMonth: (m) => setState(() => month = m),
-              ),
-            ),
-          ),
-          _Plan(habit: habit),
-        ],
+        ),
       );
 
       if (!inPanel) {

@@ -275,7 +275,7 @@ class _WeekGrid extends StatefulWidget {
 }
 
 class _WeekGridState extends State<_WeekGrid> {
-  final _scroll = ScrollController();
+  final _scroll = SmoothScrollController();
 
   static const cell = 34.0, gap = 6.0, header = 40.0, section = 36.0;
 

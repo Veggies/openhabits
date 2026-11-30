@@ -130,6 +130,8 @@ ThemeData _theme(Color seed, Brightness brightness) => ThemeData(
   // The spreading "ripple" on tap is an Android convention; on a computer
   // it looks like a glitch, so only hover and press highlights are kept.
   splashFactory: NoSplash.splashFactory,
+  // Draws country flags, which Windows' emoji font doesn't have.
+  fontFamilyFallback: const [flagFontFamily],
 );
 
 /// Shows the setup wizard until it has been completed on this device.
