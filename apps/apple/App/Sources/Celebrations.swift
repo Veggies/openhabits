@@ -63,13 +63,33 @@ struct CheerNote: Equatable {
     let text: String
 }
 
-/// A shower of confetti across the window.
+/// A shower of confetti across the window. The pieces are thrown once,
+/// here, so redrawing the screen doesn't throw them again.
 struct ConfettiBurst: Equatable {
     let id = UUID()
-    let colors: [Color]
+    let start = Date()
     /// The whole day done (more pieces, from higher up) rather than a
     /// streak milestone.
     let big: Bool
+    let pieces: [Piece]
+
+    struct Piece {
+        let dx: Double, vx: Double, vy: Double, spin: Double, turn: Double
+        let w: Double, h: Double, round: Bool, color: Color
+    }
+
+    init(colors: [Color], big: Bool) {
+        self.big = big
+        pieces = (0..<(big ? 110 : 55)).map { _ in
+            Piece(
+                dx: .random(in: -40...40), vx: .random(in: -320...320), vy: .random(in: -620 ... -180),
+                spin: .random(in: 0...6), turn: .random(in: -8...8),
+                w: .random(in: 5...9), h: .random(in: 8...13), round: .random(in: 0...1) < 0.3,
+                color: colors.randomElement() ?? .yellow)
+        }
+    }
+
+    static func == (a: Self, b: Self) -> Bool { a.id == b.id }
 }
 
 extension AppModel {
@@ -268,25 +288,18 @@ struct ConfettiOverlay: View {
 
 private struct ConfettiCanvas: View {
     let burst: ConfettiBurst
-    @State private var start = Date()
-    @State private var pieces: [Piece] = []
-
-    struct Piece {
-        let dx: Double, vx: Double, vy: Double, spin: Double, turn: Double
-        let w: Double, h: Double, round: Bool, color: Color
-    }
 
     var body: some View {
         TimelineView(.animation) { timeline in
             Canvas { ctx, size in
-                let t = timeline.date.timeIntervalSince(start)
+                let t = timeline.date.timeIntervalSince(burst.start)
                 let fade = max(0, 1 - pow(t / 2.4, 2))
-                let origin = CGPoint(x: size.width / 2, y: size.height * (burst.big ? 0.15 : 0.3))
-                for p in pieces {
-                    // Thrown up and out, slowed by the air, pulled down.
-                    let drag = (1 - exp(-1.6 * t)) / 1.6
+                let origin = CGPoint(x: size.width / 2, y: size.height * (burst.big ? 0.2 : 0.3))
+                // Thrown up and out, slowed by the air, then pulled down.
+                let drag = (1 - exp(-1.6 * t)) / 1.6
+                for p in burst.pieces {
                     let x = origin.x + p.dx + p.vx * drag
-                    let y = origin.y + p.vy * drag + 0.5 * 900 * t * t * 0.55
+                    let y = origin.y + p.vy * drag + 250 * t * t
                     var piece = ctx
                     piece.opacity = fade
                     piece.translateBy(x: x, y: y)
@@ -294,16 +307,6 @@ private struct ConfettiCanvas: View {
                     let rect = CGRect(x: -p.w / 2, y: -p.h / 2, width: p.w, height: max(1, p.h * abs(cos(p.turn * t * 2))))
                     piece.fill(p.round ? Path(ellipseIn: rect) : Path(rect), with: .color(p.color))
                 }
-            }
-        }
-        .onAppear {
-            start = Date()
-            pieces = (0..<(burst.big ? 110 : 55)).map { _ in
-                Piece(
-                    dx: .random(in: -40...40), vx: .random(in: -320...320), vy: .random(in: -620 ... -180),
-                    spin: .random(in: 0...6), turn: .random(in: -8...8),
-                    w: .random(in: 5...9), h: .random(in: 8...13), round: .random(in: 0...1) < 0.3,
-                    color: burst.colors.randomElement() ?? .yellow)
             }
         }
     }
