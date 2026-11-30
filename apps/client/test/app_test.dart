@@ -364,6 +364,20 @@ void main() {
     expect(find.byType(VerticalDivider), findsNothing);
   });
 
+  testWidgets('the top bar uses light line icons, like the Mac', (
+    tester,
+  ) async {
+    await pumpApp(tester, const Size(1400, 900));
+    final gear = find.descendant(
+      of: find.byTooltip('Settings'),
+      matching: find.byType(Icon),
+    );
+    final icon = tester.widget<Icon>(gear);
+    expect(icon.icon!.fontFamily, startsWith('MaterialSymbols'));
+    expect(icon.size, 20);
+    expect(IconTheme.of(tester.element(gear)).weight, iconWeight);
+  });
+
   testWidgets('the tour can be taken again from Settings', (tester) async {
     await pumpApp(tester, const Size(1400, 900));
     await go(tester, 'Settings');

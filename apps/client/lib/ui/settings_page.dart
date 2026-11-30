@@ -1,6 +1,7 @@
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import 'package:url_launcher/url_launcher.dart';
 
@@ -71,7 +72,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         ),
                       const Divider(height: 1),
                       ListTile(
-                        leading: const Icon(Icons.qr_code_2),
+                        leading: const Icon(Symbols.qr_code_2),
                         title: const Text('Add a device'),
                         subtitle: const Text(
                           'Show a QR code to sign in your phone or another computer',
@@ -79,22 +80,22 @@ class _SettingsPageState extends State<SettingsPage> {
                         onTap: () => showAddDevice(context),
                       ),
                       ListTile(
-                        leading: const Icon(Icons.password),
+                        leading: const Icon(Symbols.password),
                         title: const Text('Change password'),
                         onTap: () => _changePassword(context, sync),
                       ),
                       if (account.isOwner)
                         ListTile(
-                          leading: const Icon(Icons.dns_outlined),
+                          leading: const Icon(Symbols.dns),
                           title: const Text('Server settings'),
                           subtitle: const Text(
                             'Remote access, people and sign-in options',
                           ),
-                          trailing: const Icon(Icons.open_in_new, size: 18),
+                          trailing: const Icon(Symbols.open_in_new, size: 18),
                           onTap: () => launchUrl(Uri.parse(sync.setupPageUrl!)),
                         ),
                       ListTile(
-                        leading: const Icon(Icons.logout),
+                        leading: const Icon(Symbols.logout),
                         title: const Text('Sign out'),
                         onTap: () => sync.signOut(),
                       ),
@@ -135,7 +136,7 @@ class _SettingsPageState extends State<SettingsPage> {
               section('AI tools'),
               Card(
                 child: ListTile(
-                  leading: const Icon(Icons.hub_outlined),
+                  leading: const Icon(Symbols.hub),
                   title: const Text('MCP server'),
                   subtitle: Text(
                     signedIn
@@ -143,7 +144,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         : 'Connect to your server first, above.',
                   ),
                   enabled: signedIn,
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const Icon(Symbols.chevron_right),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(builder: (_) => const McpPage()),
                   ),
@@ -165,7 +166,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                     ),
                     ListTile(
-                      leading: const Icon(Icons.event_outlined),
+                      leading: const Icon(Symbols.event),
                       title: const Text('Show habits in your calendar app'),
                       subtitle: Text(
                         signedIn
@@ -181,7 +182,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     const _AppearancePicker(),
                     const _AccentPicker(),
                     ListTile(
-                      leading: const Icon(Icons.auto_awesome_outlined),
+                      leading: const Icon(Symbols.auto_awesome),
                       title: const Text('Show the tour again'),
                       subtitle: const Text(
                         'A quick look at everything OpenHabits can do, with the option to build a habit step by step.',
@@ -302,14 +303,14 @@ class _PeopleState extends State<_People> {
             else
               for (final p in snapshot.data!)
                 ListTile(
-                  leading: const Icon(Icons.person_outline),
+                  leading: const Icon(Symbols.person),
                   title: Text(p.username),
                   subtitle: p.isOwner ? const Text('Owner') : null,
                   trailing: p.isOwner
                       ? null
                       : IconButton(
                           tooltip: 'Remove ${p.username}',
-                          icon: const Icon(Icons.person_remove_outlined),
+                          icon: const Icon(Symbols.person_remove),
                           onPressed: () async {
                             final confirmed = await showDialog<bool>(
                               context: context,
@@ -343,7 +344,7 @@ class _PeopleState extends State<_People> {
                         ),
                 ),
             ListTile(
-              leading: const Icon(Icons.person_add_alt),
+              leading: const Icon(Symbols.person_add),
               title: const Text('Add a person'),
               subtitle: const Text('Everyone gets their own private habits'),
               onTap: () => _add(context, sync),
@@ -493,7 +494,7 @@ class _CalendarLinkDialogState extends State<_CalendarLinkDialog> {
                     runSpacing: 8,
                     children: [
                       FilledButton.tonalIcon(
-                        icon: const Icon(Icons.copy),
+                        icon: const Icon(Symbols.content_copy),
                         label: const Text('Copy link'),
                         onPressed: () async {
                           await Clipboard.setData(
@@ -569,7 +570,7 @@ class _AppearancePicker extends StatelessWidget {
     return ValueListenableBuilder(
       valueListenable: nav.appearance,
       builder: (context, mode, _) => ListTile(
-        leading: const Icon(Icons.contrast),
+        leading: const Icon(Symbols.contrast),
         title: const Text('Appearance'),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 8),
@@ -627,7 +628,7 @@ class _AccentPicker extends StatelessWidget {
         }
 
         return ListTile(
-          leading: const Icon(Icons.palette_outlined),
+          leading: const Icon(Symbols.palette),
           title: const Text('Accent colour'),
           subtitle: Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -679,7 +680,7 @@ class _RemindersCard extends StatelessWidget {
     if (reminders == null) {
       return Card(
         child: ListTile(
-          leading: const Icon(Icons.notifications_off_outlined),
+          leading: const Icon(Symbols.notifications_off),
           title: const Text("Reminders aren't available here"),
           subtitle: const Text(
             'Reminders at set times work on your phone and on Windows. '
@@ -694,7 +695,7 @@ class _RemindersCard extends StatelessWidget {
         child: Column(
           children: [
             SwitchListTile(
-              secondary: const Icon(Icons.alarm),
+              secondary: const Icon(Symbols.alarm),
               title: const Text("At each habit's time"),
               subtitle: const Text(
                 'For habits with a set time. You can mark it done right from the reminder.',
@@ -703,7 +704,7 @@ class _RemindersCard extends StatelessWidget {
               onChanged: reminders.setHabitTimes,
             ),
             SwitchListTile(
-              secondary: const Icon(Icons.notifications_outlined),
+              secondary: const Icon(Symbols.notifications),
               title: const Text('Daily check-in'),
               subtitle: const Text(
                 "Lists the habits you haven't marked yet that day. It stays quiet once everything's done.",

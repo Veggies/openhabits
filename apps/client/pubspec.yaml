@@ -43,6 +43,7 @@ dependencies:
   timezone: ^0.11.2
   flutter_timezone: ^5.1.1
   emoji_picker_flutter: ^4.5.4
+  material_symbols_icons: ^4.2960.0
 
 dev_dependencies:
   server:

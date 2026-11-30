@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../data/focus_controller.dart';
 import '../data/sync_engine.dart';
@@ -143,7 +144,10 @@ class _TopBar extends StatelessWidget {
                   (focus.running || focus.paused || focus.ended != null) &&
                       nav.tab != AppTab.focus
                   ? TextButton.icon(
-                      icon: Icon(focus.paused ? Icons.pause : Icons.timer),
+                      icon: Icon(
+                        focus.paused ? Symbols.pause : Symbols.timer,
+                        size: 20,
+                      ),
                       label: Text(
                         switch (focus.ended) {
                           FocusPhase.focus => "Time's up",
@@ -167,8 +171,8 @@ class _TopBar extends StatelessWidget {
                 IconButton(
                   tooltip: 'Settings',
                   isSelected: nav.tab == AppTab.settings,
-                  icon: const Icon(Icons.settings_outlined),
-                  selectedIcon: const Icon(Icons.settings),
+                  icon: const Icon(Symbols.settings, size: 20),
+                  selectedIcon: const Icon(Symbols.settings, size: 20, fill: 1),
                   onPressed: () => nav.go(AppTab.settings),
                 ),
               ],

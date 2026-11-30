@@ -136,7 +136,12 @@ ThemeData _theme(Color seed, Brightness brightness) => ThemeData(
   // still there for screen readers, and a long press still shows them on a
   // touch screen. (Hiding tooltips outright would take the labels too.)
   tooltipTheme: const TooltipThemeData(waitDuration: hoverNever),
+  // Thin line icons, closer to the Mac's than Material's classic ones.
+  iconTheme: const IconThemeData(weight: iconWeight),
 );
+
+/// The line weight of the app's Material Symbols: light, like the Mac's.
+const double iconWeight = 300;
 
 /// Long enough that a hover label never appears.
 const hoverNever = Duration(days: 365);
