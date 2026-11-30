@@ -2,11 +2,17 @@
 # also attaches them to a GitHub Release, marked as a pre-release while the
 # version starts with 0. Run it by hand (Actions → Desktop → Run workflow)
 # to get test builds without releasing anything; they're kept as artifacts.
+# It also runs on pull requests that change the Windows packaging, so the
+# installer is built and tried before it's merged.
 name: Desktop
 
 on:
   push:
     tags: ["v*"]
+  pull_request:
+    paths:
+      - apps/client/windows/**
+      - .github/workflows/desktop.yml
   workflow_dispatch:
 
 permissions:
@@ -34,10 +40,44 @@ jobs:
       - name: Package
         shell: pwsh
         run: Compress-Archive -Path apps/client/build/windows/x64/runner/Release/* -DestinationPath "OpenHabits-$env:VERSION-windows-x64.zip"
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          $iscc = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe" | Select-Object -First 1
+          if (-not $iscc) { throw "Inno Setup didn't install" }
+          & $iscc.FullName "/DAppVersion=$($env:VERSION -replace '^v', '')" "/DOutputName=OpenHabits-$env:VERSION-windows-x64-setup" apps/client/windows/installer/openhabits.iss
+          if ($LASTEXITCODE -ne 0) { throw "The installer didn't build" }
+          Move-Item apps/client/build/installer/*.exe .
+      # Installs it the way a person would (but silently), checks everything
+      # landed, then uninstalls it and checks it's gone.
+      - name: Try the installer
+        shell: pwsh
+        run: |
+          $setup = Get-Item "OpenHabits-$env:VERSION-windows-x64-setup.exe"
+          $app = "$env:LOCALAPPDATA\Programs\OpenHabits"
+          $shortcut = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\OpenHabits.lnk"
+          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{5E4D5C54-815E-4B8B-9F3B-FF7E57B278FE}_is1"
+
+          Start-Process $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
+          foreach ($path in "$app\openhabits.exe", "$app\flutter_windows.dll", "$app\data\app.so", $shortcut, $key) {
+            if (-not (Test-Path $path)) { throw "Missing after install: $path" }
+          }
+
+          # The uninstaller hands off to a copy of itself and returns at once,
+          # so wait for the files to go.
+          Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
+          $deadline = (Get-Date).AddSeconds(60)
+          while ((Test-Path "$app\openhabits.exe") -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 1 }
+          foreach ($path in "$app\openhabits.exe", $shortcut, $key) {
+            if (Test-Path $path) { throw "Still there after uninstall: $path" }
+          }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows
-          path: OpenHabits-*-windows-x64.zip
+          path: |
+            OpenHabits-*-windows-x64.zip
+            OpenHabits-*-windows-x64-setup.exe
 
   linux:
     runs-on: ubuntu-24.04

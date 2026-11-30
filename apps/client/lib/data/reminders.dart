@@ -26,6 +26,13 @@ class Reminders extends ChangeNotifier {
 
   Reminders(this.repo);
 
+  /// The app's Windows notification ID and the COM ID Windows uses to
+  /// reopen it from a notification. The installer gives the Start Menu
+  /// shortcut the same two (`windows/installer/openhabits.iss`), so change
+  /// both together.
+  static const windowsAppUserModelId = 'OpenHabits.App';
+  static const windowsToastGuid = '6f2b5e8c-3b1d-4c4e-9a7f-2f1c0e9d8b41';
+
   /// Windows can schedule reminders. (The Apple apps have their own; Linux
   /// can only show a notification while the app is open.)
   static bool get supported =>
@@ -51,8 +58,8 @@ class Reminders extends ChangeNotifier {
       settings: const InitializationSettings(
         windows: WindowsInitializationSettings(
           appName: 'OpenHabits',
-          appUserModelId: 'OpenHabits.App',
-          guid: '6f2b5e8c-3b1d-4c4e-9a7f-2f1c0e9d8b41',
+          appUserModelId: windowsAppUserModelId,
+          guid: windowsToastGuid,
         ),
       ),
       onDidReceiveNotificationResponse: _answered,
