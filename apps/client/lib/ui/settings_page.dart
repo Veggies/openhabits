@@ -181,6 +181,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                     const _AppearancePicker(),
                     const _AccentPicker(),
+                    const _TickSoundSwitch(),
                     ListTile(
                       leading: const Icon(Symbols.auto_awesome),
                       title: const Text('Show the tour again'),
@@ -556,6 +557,28 @@ class _CalendarLinkDialogState extends State<_CalendarLinkDialog> {
           child: const Text('Done'),
         ),
       ],
+    );
+  }
+}
+
+/// The soft tick when you tick off a habit or finish a task.
+class _TickSoundSwitch extends StatelessWidget {
+  const _TickSoundSwitch();
+
+  @override
+  Widget build(BuildContext context) {
+    final celebrations = AppScope.of(context).celebrations;
+    return ListenableBuilder(
+      listenable: celebrations,
+      builder: (context, _) => SwitchListTile(
+        secondary: const Icon(Icons.volume_up_outlined),
+        title: const Text('Tick sound'),
+        subtitle: const Text(
+          'Play a soft tick when you tick off a habit or finish a task.',
+        ),
+        value: celebrations.soundOn,
+        onChanged: (on) => celebrations.soundOn = on,
+      ),
     );
   }
 }

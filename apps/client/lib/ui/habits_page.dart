@@ -2,6 +2,7 @@ import 'package:core/core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/repo.dart';
+import 'celebrations.dart';
 import 'common.dart';
 import 'habit_detail.dart';
 import 'habit_editor.dart';
@@ -192,6 +193,7 @@ class _HabitList extends StatelessWidget {
       for (final h in habits)
         if (repo.sizeSuggestion(h) != null) h,
     ];
+    final progress = repo.todayProgress();
 
     // Fills the window, like the Mac app: names take the spare room and
     // the week sits on the right.
@@ -224,6 +226,14 @@ class _HabitList extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (progress.total > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: TodayRing(
+                      done: progress.done,
+                      total: progress.total,
+                    ),
+                  ),
                 FilledButton.icon(
                   icon: const Icon(Icons.add),
                   label: const Text('New habit'),
@@ -231,7 +241,49 @@ class _HabitList extends StatelessWidget {
                 ),
               ],
             ),
+          )
+        else if (progress.total > 0)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+            child: Row(
+              children: [
+                TodayRing(
+                  done: progress.done,
+                  total: progress.total,
+                  size: 18,
+                  showsCount: false,
+                ),
+                const SizedBox(width: 8),
+                RollingText(
+                  '${progress.done} of ${progress.total} done today',
+                  value: progress.done,
+                  style: TextStyle(color: theme.colorScheme.outline),
+                ),
+              ],
+            ),
           ),
+        AnimatedSize(
+          duration: reduceMotion(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+          child: progress.total > 0 && progress.done == progress.total
+              ? Container(
+                  margin: const EdgeInsets.symmetric(vertical: 4),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    // A soft green, in light and dark.
+                    color: theme.brightness == Brightness.dark
+                        ? const Color(0xFF1F3A26)
+                        : const Color(0xFFE3F3DE),
+                  ),
+                  child: const ListTile(
+                    leading: Icon(Icons.wb_sunny, color: Colors.amber),
+                    title: Text(Cheer.dayComplete),
+                  ),
+                )
+              : const SizedBox(width: double.infinity),
+        ),
         if (repo.rewardsReady.isNotEmpty)
           Card(
             color: theme.colorScheme.secondaryContainer,
@@ -348,6 +400,9 @@ const double _daySlot = 38;
 /// as on the Mac, so every habit's circles sit under the day labels.
 const double _rowEnd = 8;
 
+/// The avatar plus the gap after it.
+const double _avatarSlot = 12 + 32 + 10;
+
 /// A group of habits (building or breaking) in one card, with the days
 /// labelled once along the top.
 class _Section extends StatelessWidget {
@@ -452,9 +507,18 @@ class _HabitRow extends StatelessWidget {
     required this.shaded,
   });
 
+  // Redraws when a habit is ticked or added, for its pop and its note.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: AppScope.of(context).celebrations,
+    builder: (context, _) => _build(context),
+  );
+
+  Widget _build(BuildContext context) {
     final repo = AppScope.of(context).repo;
+    final celebrations = AppScope.of(context).celebrations;
+    final note = celebrations.noteFor(habit);
+    final welcomed = celebrations.welcomeHabit == habit.id;
     final theme = Theme.of(context);
     final today = dateOnly(repo.clock());
     final color = Color(habit.color);
@@ -483,6 +547,7 @@ class _HabitRow extends StatelessWidget {
         icon: Icons.shield_outlined,
         color: clean > 0 ? Colors.green : theme.colorScheme.outline,
         text: '$clean',
+        value: clean,
         tooltip: '$clean day${clean == 1 ? '' : 's'} clean',
       );
     } else {
@@ -491,19 +556,24 @@ class _HabitRow extends StatelessWidget {
         icon: Icons.local_fire_department,
         color: streak > 0 ? Colors.deepOrange : theme.colorScheme.outline,
         text: '$streak',
+        value: streak,
         tooltip: 'A streak of $streak day${streak == 1 ? '' : 's'}',
       );
     }
 
-    // If you missed it last time, the second line says so instead, in
-    // amber. Like the Mac app, the line has no hover text; the habit's page
-    // has the rest.
+    // If you missed it last time, a note in amber goes under the plan
+    // (not in its place, so the small version and the cue still show).
+    // Like the Mac app, nothing pops up on hover; screen readers get the
+    // full "never miss twice" message.
     final missed = !checkedToday && repo.missedLastTime(habit);
-    final line = !missed
-        ? details
-        : habit.isQuit
+    final missedLine = habit.isQuit
         ? "Yesterday wasn't a clear day"
         : 'You missed this last time';
+    final missedHover = habit.isQuit
+        ? "Yesterday wasn't marked as a clear day. Try to stay clear today, so it doesn't happen two days in a row."
+        : plan.twoMinute.isNotEmpty
+        ? 'You missed this last time, so try not to miss it two days in a row. Even the small version counts: "${plan.twoMinute}".'
+        : 'You missed this last time, so try not to miss it two days in a row. Even doing a tiny bit counts.';
 
     final nameColumn = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -527,14 +597,22 @@ class _HabitRow extends StatelessWidget {
             ],
           ],
         ),
-        if (line.isNotEmpty)
+        if (details.isNotEmpty)
           Text(
-            line,
-            style: missed
-                ? small?.copyWith(color: Colors.amber.shade800)
-                : small,
+            details,
+            style: small,
             maxLines: wide ? 1 : 2,
             overflow: TextOverflow.ellipsis,
+          ),
+        if (missed)
+          Tooltip(
+            message: missedHover,
+            child: Text(
+              missedLine,
+              style: small?.copyWith(color: Colors.amber.shade800),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
       ],
     );
@@ -563,12 +641,19 @@ class _HabitRow extends StatelessWidget {
               // A day the habit isn't scheduled on can't be ticked, but a
               // tick already there can be undone.
               onTap: habit.isScheduled(day) || repo.isHabitDone(habit.id, day)
-                  ? () => repo.setHabitDone(
-                      habit.id,
-                      day,
-                      !repo.isHabitDone(habit.id, day),
-                    )
+                  ? () {
+                      final done = repo.isHabitDone(habit.id, day);
+                      if (day != today) {
+                        repo.setHabitDone(habit.id, day, !done);
+                      } else if (done) {
+                        celebrations.untickHabit(repo, habit);
+                      } else {
+                        celebrations.tickHabit(repo, habit);
+                      }
+                    }
                   : null,
+              pops: day == today ? celebrations.pops(habit.id) : 0,
+              welcomed: day == today && welcomed,
               onMenu: (at) => showDayOffMenu(context, habit, day, at),
             ),
           ),
@@ -578,7 +663,15 @@ class _HabitRow extends StatelessWidget {
 
     final avatar = Padding(
       padding: const EdgeInsets.only(left: 12, right: 10),
-      child: HabitAvatar(icon: habit.icon, color: habit.color, size: 32),
+      // A habit you've just added pops in.
+      child: PopBurst(
+        trigger: welcomed ? 1 : 0,
+        playOnMount: welcomed,
+        color: color,
+        size: 32,
+        big: true,
+        child: HabitAvatar(icon: habit.icon, color: habit.color, size: 32),
+      ),
     );
 
     return Material(
@@ -601,35 +694,70 @@ class _HabitRow extends StatelessWidget {
             showHabitMenu(context, habit, d.globalPosition),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
-          child: wide
-              ? Row(
-                  children: [
-                    avatar,
-                    Expanded(child: nameColumn),
-                    const SizedBox(width: 8),
-                    stat,
-                    const SizedBox(width: 12),
-                    week,
-                    const SizedBox(width: _rowEnd),
-                  ],
-                )
-              : Column(
-                  children: [
-                    Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              wide
+                  ? Row(
                       children: [
                         avatar,
                         Expanded(child: nameColumn),
+                        const SizedBox(width: 8),
                         stat,
                         const SizedBox(width: 12),
+                        week,
+                        const SizedBox(width: _rowEnd),
+                      ],
+                    )
+                  : Column(
+                      children: [
+                        Row(
+                          children: [
+                            avatar,
+                            Expanded(child: nameColumn),
+                            stat,
+                            const SizedBox(width: 12),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: weekRow(spread: true),
+                        ),
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: weekRow(spread: true),
-                    ),
-                  ],
-                ),
+              // What ticking it off just meant, or a welcome for a habit
+              // you've just added.
+              AnimatedSize(
+                duration: reduceMotion(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 300),
+                curve: Curves.easeOut,
+                alignment: Alignment.topCenter,
+                child: note == null
+                    ? const SizedBox(width: double.infinity)
+                    : Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          _avatarSlot,
+                          8,
+                          12,
+                          2,
+                        ),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: color.withValues(alpha: 0.13),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(note, style: theme.textTheme.bodySmall),
+                        ),
+                      ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -640,11 +768,15 @@ class _Stat extends StatelessWidget {
   final IconData icon;
   final Color color;
   final String text;
+
+  /// The number shown, so it can roll up to a new one.
+  final int value;
   final String tooltip;
   const _Stat({
     required this.icon,
     required this.color,
     required this.text,
+    required this.value,
     required this.tooltip,
   });
 
@@ -659,7 +791,11 @@ class _Stat extends StatelessWidget {
         children: [
           Icon(icon, size: 18, color: color),
           const SizedBox(width: 2),
-          Text(text, style: Theme.of(context).textTheme.labelLarge),
+          RollingText(
+            text,
+            value: value,
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
         ],
       ),
     ),
@@ -729,6 +865,12 @@ class _DayToggle extends StatelessWidget {
 
   /// A long press, or a right-click: the day off menu, at that point.
   final void Function(Offset at) onMenu;
+
+  /// Goes up each time today is ticked off, to play the pop and burst.
+  final int pops;
+
+  /// The habit was just added, so today's circle breathes until ticked.
+  final bool welcomed;
   const _DayToggle({
     super.key,
     required this.tooltip,
@@ -744,6 +886,8 @@ class _DayToggle extends StatelessWidget {
     required this.color,
     required this.onTap,
     required this.onMenu,
+    this.pops = 0,
+    this.welcomed = false,
   });
 
   @override
@@ -778,28 +922,41 @@ class _DayToggle extends StatelessWidget {
                 color: color.withValues(alpha: 0.7),
                 width: 2,
               )
-            : Container(
-                width: size,
-                height: size,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: checked ? color : null,
-                  border: Border.all(
-                    color: checked || due
-                        ? color
-                        : (scheduled && !upcoming
-                              ? outline
-                              : outline.withValues(alpha: 0.3)),
-                    width: 2,
+            : Stack(
+                alignment: Alignment.center,
+                clipBehavior: Clip.none,
+                children: [
+                  if (welcomed && due && !checked)
+                    InviteRing(color: color, size: size),
+                  PopBurst(
+                    trigger: pops,
+                    color: color,
+                    size: size,
+                    child: Container(
+                      width: size,
+                      height: size,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: checked ? color : null,
+                        border: Border.all(
+                          color: checked || due
+                              ? color
+                              : (scheduled && !upcoming
+                                    ? outline
+                                    : outline.withValues(alpha: 0.3)),
+                          width: 2,
+                        ),
+                      ),
+                      child: checked
+                          ? Icon(
+                              Icons.check,
+                              size: due ? 20 : 16,
+                              color: Colors.white,
+                            )
+                          : null,
+                    ),
                   ),
-                ),
-                child: checked
-                    ? Icon(
-                        Icons.check,
-                        size: due ? 20 : 16,
-                        color: Colors.white,
-                      )
-                    : null,
+                ],
               ),
       ),
     );

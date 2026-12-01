@@ -2,6 +2,7 @@ import 'package:core/core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/repo.dart';
+import 'celebrations.dart';
 import 'common.dart';
 
 /// The Tasks tab: one-off to-dos, listed as Today (with anything overdue),
@@ -249,12 +250,42 @@ class _TaskListState extends State<_TaskList> {
   // Rebuilds on every data change; a const instance would otherwise never
   // refresh.
   @override
-  Widget build(BuildContext context) =>
-      DataBuilder(builder: (context, repo) => _build(context, repo));
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: AppScope.of(context).celebrations,
+    builder: (context, _) =>
+        DataBuilder(builder: (context, repo) => _build(context, repo)),
+  );
+
+  /// A group's tasks, with any just ticked off still in their place for a
+  /// moment, crossed out.
+  List<TaskItem> _inGroup(Repo repo, TaskGroup group, Celebrations c) {
+    final tasks = repo.tasksIn(group);
+    // Put back in the order they were in, top first.
+    final entries = c.crossing.entries.toList()
+      ..sort((a, b) => a.value.index.compareTo(b.value.index));
+    for (final MapEntry(key: id, value: was) in entries) {
+      if (was.group != group) continue;
+      final task = repo.tasks.where((t) => t.id == id).firstOrNull;
+      if (task == null || !task.done || tasks.any((t) => t.id == id)) {
+        continue;
+      }
+      tasks.insert(was.index.clamp(0, tasks.length), task);
+    }
+    return tasks;
+  }
 
   Widget _build(BuildContext context, Repo repo) {
     final theme = Theme.of(context);
-    final done = repo.tasksIn(TaskGroup.done);
+    final celebrations = AppScope.of(context).celebrations;
+    final done = [
+      for (final t in repo.tasksIn(TaskGroup.done))
+        if (!celebrations.crossing.containsKey(t.id)) t,
+    ];
+    final today = _inGroup(repo, TaskGroup.today, celebrations);
+    // Nothing left for today, and at least one task was finished today.
+    final cleared =
+        today.isEmpty &&
+        done.any((t) => t.doneAt != null && dateOnly(t.doneAt!) == repo.today);
     return CenteredListView(
       maxWidth: 760,
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 48),
@@ -298,12 +329,25 @@ class _TaskListState extends State<_TaskList> {
               style: TextStyle(color: theme.colorScheme.outline),
             ),
           ),
+        if (cleared)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Card(
+              margin: EdgeInsets.zero,
+              child: ListTile(
+                leading: const Icon(Icons.verified, color: Colors.green),
+                title: const Text("That's everything on today's list."),
+                subtitle: const Text('Enjoy the rest of your day.'),
+              ),
+            ),
+          ),
         for (final group in [
           TaskGroup.today,
           TaskGroup.upcoming,
           TaskGroup.someday,
         ])
-          if (repo.tasksIn(group) case final tasks when tasks.isNotEmpty)
+          if (_inGroup(repo, group, celebrations) case final tasks
+              when tasks.isNotEmpty)
             TaskSection(
               title: group.label,
               tasks: tasks,
@@ -323,11 +367,15 @@ class _TaskListState extends State<_TaskList> {
                     const Divider(height: 1, indent: 56),
                   ],
                 ListTile(
-                  title: Text(
-                    _showDone
-                        ? 'Hide finished tasks'
-                        : 'Show finished tasks (${done.length})',
-                    style: TextStyle(color: theme.colorScheme.primary),
+                  title: Align(
+                    alignment: Alignment.centerLeft,
+                    child: RollingText(
+                      _showDone
+                          ? 'Hide finished tasks'
+                          : 'Show finished tasks (${done.length})',
+                      value: done.length,
+                      style: TextStyle(color: theme.colorScheme.primary),
+                    ),
                   ),
                   onTap: () => setState(() => _showDone = !_showDone),
                 ),
@@ -665,8 +713,12 @@ class TaskTile extends StatelessWidget {
   void _toggle(BuildContext context, Repo repo) {
     final messenger = ScaffoldMessenger.of(context);
     messenger.clearSnackBars();
-    repo.setTaskDone(task.id, !task.done);
-    if (task.done) return;
+    if (task.done) {
+      // Unticking is quiet.
+      repo.setTaskDone(task.id, false);
+      return;
+    }
+    AppScope.read(context).celebrations.finishTask(repo, task);
     messenger.showSnackBar(
       SnackBar(
         content: Text('${task.title} completed!'),
@@ -683,9 +735,19 @@ class TaskTile extends StatelessWidget {
     );
   }
 
+  // Redraws while it's being crossed out.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: AppScope.of(context).celebrations,
+    builder: (context, _) => _build(context),
+  );
+
+  Widget _build(BuildContext context) {
     final repo = AppScope.of(context).repo;
+    // Undo reopens it straight away, without the line.
+    final crossing =
+        task.done &&
+        AppScope.of(context).celebrations.crossing.containsKey(task.id);
     final theme = Theme.of(context);
     final due = dueText(task, repo.today, hidingToday: inToday);
     return GestureDetector(
@@ -701,25 +763,33 @@ class TaskTile extends StatelessWidget {
               ? 'Mark ${task.title} as not done'
               : 'Mark ${task.title} as done',
           iconSize: dense ? 20 : 24,
-          icon: Icon(
-            task.done ? Icons.check_circle : Icons.circle_outlined,
-            color: task.done
-                ? theme.colorScheme.outline
-                : taskQuadrant(task).color,
+          icon: PopBurst(
+            trigger: crossing ? 1 : 0,
+            color: taskQuadrant(task).color,
+            size: dense ? 20 : 24,
+            child: Icon(
+              task.done ? Icons.check_circle : Icons.circle_outlined,
+              // Just ticked off, it keeps its colour for a moment.
+              color: task.done && !crossing
+                  ? theme.colorScheme.outline
+                  : taskQuadrant(task).color,
+            ),
           ),
           onPressed: () => _toggle(context, repo),
         ),
-        title: Text(
-          task.title,
-          maxLines: dense ? 2 : null,
-          overflow: dense ? TextOverflow.ellipsis : null,
-          style: task.done
-              ? TextStyle(
-                  decoration: TextDecoration.lineThrough,
-                  color: theme.colorScheme.outline,
-                )
-              : null,
-        ),
+        title: crossing
+            ? StrikingText(task.title, maxLines: dense ? 2 : null)
+            : Text(
+                task.title,
+                maxLines: dense ? 2 : null,
+                overflow: dense ? TextOverflow.ellipsis : null,
+                style: task.done
+                    ? TextStyle(
+                        decoration: TextDecoration.lineThrough,
+                        color: theme.colorScheme.outline,
+                      )
+                    : null,
+              ),
         subtitle: showBox && task.done
             ? Row(
                 children: [

@@ -259,7 +259,9 @@ struct HabitEditor: View {
             }
             repo.updateHabit(existing.id, changed)
         } else {
-            repo.createHabit(fields)
+            let id = repo.createHabit(fields)
+            // Lands with a pop and a welcome note (see HabitNote).
+            withAnimation(.smooth) { app.welcomeHabit = id }
         }
         dismiss()
     }

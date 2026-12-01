@@ -703,6 +703,36 @@ void main() {
     expect(find.text("Break's over"), findsNothing);
   });
 
+  testWidgets('missing a habit adds a note without hiding its plan', (
+    tester,
+  ) async {
+    // A Wednesday. The habit was done before, but not yesterday.
+    final now = DateTime(2026, 11, 18, 12);
+    for (final size in const [Size(420, 900), Size(1200, 800)]) {
+      final repo = await pumpApp(tester, size, clock: () => now);
+      final id = repo.createHabit({
+        'name': 'Read',
+        'twoMinute': 'Read one page',
+      });
+      repo.updateHabit(id, {
+        'createdAt': DateTime(2026, 11, 10).toUtc().toIso8601String(),
+      });
+      for (final d in [14, 15, 16]) {
+        repo.setHabitDone(id, DateTime(2026, 11, d), true);
+      }
+      await tester.pumpAndSettle();
+      expect(repo.missedLastTime(repo.habit(id)!), isTrue);
+      expect(find.text('Read one page'), findsOneWidget, reason: '$size');
+      expect(find.text('You missed this last time'), findsOneWidget);
+
+      // Once it's done today, the note goes and the plan stays.
+      repo.setHabitDone(id, DateTime(2026, 11, 18), true);
+      await tester.pumpAndSettle();
+      expect(find.text('You missed this last time'), findsNothing);
+      expect(find.text('Read one page'), findsOneWidget);
+    }
+  });
+
   testWidgets('a day off keeps the streak and the nudge away', (tester) async {
     // A Wednesday, with weeks starting on Monday.
     final now = DateTime(2026, 11, 18, 12);

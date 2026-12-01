@@ -11,6 +11,7 @@ import 'data/local_store.dart';
 import 'data/reminders.dart';
 import 'data/repo.dart';
 import 'data/sync_engine.dart';
+import 'ui/celebrations.dart';
 import 'ui/common.dart';
 import 'ui/onboarding.dart';
 import 'ui/shell.dart';
@@ -64,6 +65,7 @@ class App extends StatefulWidget {
 
 class _AppState extends State<App> {
   late final nav = AppNav(widget.repo.store);
+  late final celebrations = Celebrations(widget.repo.store);
 
   /// The device's own colour, for the "System" accent: the accent colour
   /// on Windows.
@@ -90,6 +92,7 @@ class _AppState extends State<App> {
   @override
   void dispose() {
     nav.dispose();
+    celebrations.dispose();
     super.dispose();
   }
 
@@ -106,6 +109,7 @@ class _AppState extends State<App> {
         sync: widget.sync,
         focus: widget.focus,
         nav: nav,
+        celebrations: celebrations,
         reminders: widget.reminders,
         child: MaterialApp(
           title: 'OpenHabits',
@@ -118,6 +122,13 @@ class _AppState extends State<App> {
             _ => ThemeMode.system,
           },
           home: _Root(store: widget.repo.store),
+          // Confetti falls over everything, and never blocks a tap.
+          builder: (context, child) => Stack(
+            children: [
+              child!,
+              Positioned.fill(child: ConfettiLayer(celebrations: celebrations)),
+            ],
+          ),
         ),
       );
     },

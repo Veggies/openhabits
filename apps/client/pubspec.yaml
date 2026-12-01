@@ -44,6 +44,7 @@ dependencies:
   flutter_timezone: ^5.1.1
   emoji_picker_flutter: ^4.5.4
   material_symbols_icons: ^4.2960.0
+  ffi: ^2.2.0
 
 dev_dependencies:
   server:
@@ -64,6 +65,11 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
+  assets:
+    # The tick you hear when you tick something off (tool/make_tick_sound.py).
+    - assets/sounds/tick.wav
+    # The flag font's license, which asks to ship with it.
+    - fonts/NotoColorEmoji-LICENSE.txt
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
@@ -78,8 +84,6 @@ flutter:
     - family: NotoColorEmojiFlags
       fonts:
         - asset: fonts/NotoColorEmoji-flagsonly.ttf
-  assets:
-    - fonts/NotoColorEmoji-LICENSE.txt
 
   # To add assets to your application, add an assets section, like this:
   # assets:

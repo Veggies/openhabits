@@ -20,6 +20,7 @@ struct RootView: View {
                 OnboardingView(replay: false)
             }
         }
+        .overlay { ConfettiOverlay() }
         // Each new window (or iPad scene) picks up the chosen appearance.
         .onAppear { app.applyAppearance() }
         .sheet(isPresented: $app.replayingSetup) {

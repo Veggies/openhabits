@@ -8,6 +8,7 @@ import '../data/local_store.dart';
 import '../data/reminders.dart';
 import '../data/repo.dart';
 import '../data/sync_engine.dart';
+import 'celebrations.dart';
 import 'smooth_scroll.dart';
 
 export 'segmented.dart';
@@ -20,6 +21,9 @@ class AppScope extends InheritedWidget {
   final FocusController focus;
   final AppNav nav;
 
+  /// The moment you tick something off (see celebrations.dart).
+  final Celebrations celebrations;
+
   /// Null where reminders can't be scheduled (and in tests).
   final Reminders? reminders;
 
@@ -29,6 +33,7 @@ class AppScope extends InheritedWidget {
     required this.sync,
     required this.focus,
     required this.nav,
+    required this.celebrations,
     this.reminders,
     required super.child,
   });
