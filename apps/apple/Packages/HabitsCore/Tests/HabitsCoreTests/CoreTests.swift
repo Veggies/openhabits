@@ -128,6 +128,23 @@ import Testing
         #expect(r.streak(h) == 3)  // today not done yet: counts from yesterday
     }
 
+    @Test func todaysProgressLeavesOutDaysOffAndHabitsNotDue() throws {
+        let r = try repo()
+        let read = habit(r)
+        let walk = habit(r, ["name": "Walk"])
+        let gym = habit(r, ["name": "Gym", "weekdays": [1, 3, 5]])  // today is a Sunday
+        let rest = habit(r, ["name": "Stretch"])
+        r.setOff(rest.id, today, true)
+        #expect(r.todayProgress() == (0, 2))
+        r.setDone(read.id, today, true)
+        #expect(r.todayProgress() == (1, 2))
+        r.setDone(walk.id, today, true)
+        #expect(r.todayProgress() == (2, 2))
+        // Doing one that wasn't due counts as well.
+        r.setDone(gym.id, today, true)
+        #expect(r.todayProgress() == (3, 3))
+    }
+
     @Test func unscheduledDaysDontBreakAStreak() throws {
         let r = try repo()
         // Weekdays only; today is a Sunday.

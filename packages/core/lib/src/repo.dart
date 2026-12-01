@@ -130,6 +130,21 @@ class Repo {
     return row?[Habit.offField] == true && row?['done'] != true;
   }
 
+  /// Today's habits: how many are due (not counting days off) and how many
+  /// of those are done. A habit done on a day it isn't due still counts, as
+  /// one you did anyway. (Matches Repo.todayProgress in the Apple app.)
+  ({int done, int total}) todayProgress() {
+    final day = today;
+    var done = 0, total = 0;
+    for (final h in habits) {
+      final ticked = isHabitDone(h.id, day);
+      if (!ticked && (!h.isScheduled(day) || isHabitOff(h.id, day))) continue;
+      total++;
+      if (ticked) done++;
+    }
+    return (done: done, total: total);
+  }
+
   /// Checks a habit in for [day]. For a habit being broken, a check-in
   /// means "I stayed clear today". Checking in or out ends a day off, so
   /// unticking a day doesn't bring one back.

@@ -227,6 +227,20 @@ private struct TaskList: View {
                     Text("Add anything you need to do once, like renewing your passport. Tap a task to give it a due date, or to mark it as important or urgent.")
                 }
             }
+            if clearedToday(open: open, done: done) {
+                Section(TaskGroup.today.label) {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("That's everything on today's list.").font(.headline)
+                            Text("Enjoy the rest of your day.").foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "checkmark.seal.fill").foregroundStyle(.green)
+                    }
+                    .padding(.vertical, 4)
+                    .transition(.opacity.combined(with: .scale(scale: 0.95)))
+                }
+            }
             ForEach(open, id: \.0) { group, tasks in
                 Section(group.label) {
                     ForEach(tasks) { TaskRow(task: $0, editing: $editing, inToday: group == .today) }
@@ -237,8 +251,11 @@ private struct TaskList: View {
                     if showingDone {
                         ForEach(done) { TaskRow(task: $0, editing: $editing) }
                     }
-                    Button(showingDone ? "Hide Finished Tasks" : "Show Finished Tasks (\(done.count))") {
+                    Button {
                         withAnimation { showingDone.toggle() }
+                    } label: {
+                        Text(showingDone ? "Hide Finished Tasks" : "Show Finished Tasks (\(done.count))")
+                            .contentTransition(.numericText(value: Double(done.count)))
                     }
                     if showingDone {
                         Button("Delete Finished Tasks", role: .destructive) { confirmingClear = true }
@@ -261,6 +278,13 @@ private struct TaskList: View {
         } message: {
             Text("This removes them from all your devices.")
         }
+    }
+
+    /// Nothing left for today, and at least one task was finished today.
+    private func clearedToday(open: [(TaskGroup, [TaskItem])], done: [TaskItem]) -> Bool {
+        let today = app.repo.today
+        return !open.contains { $0.0 == .today }
+            && done.contains { $0.doneAt.map { Days.start($0) == today } ?? false }
     }
 
     private func add() {
@@ -389,11 +413,9 @@ private struct MatrixTaskRow: View {
                 editing = TaskDraft(task)
             } label: {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(task.title)
+                    TaskTitle(task: task)
                         .font(.subheadline)
                         .lineLimit(2)
-                        .strikethrough(task.done)
-                        .foregroundStyle(task.done ? .secondary : .primary)
                     if let due = dueText(task, today: repo.today) {
                         Text(due.text).font(.caption2).foregroundStyle(due.overdue ? .red : .secondary)
                     }
@@ -443,25 +465,77 @@ func dueText(_ t: TaskItem, today: Date, hidingToday: Bool = false) -> (text: St
 /// matrix, so you can tell what matters at a glance.
 private struct TickButton: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let task: TaskItem
     let color: Color
     var font: Font = .title2
+    /// Goes up each time you tick it off, to play the pop and the burst.
+    @State private var pops = 0
 
     var body: some View {
+        let crossing = app.crossingTasks.contains(task.id)
         Button {
-            withAnimation {
-                app.repo.setTaskDone(task.id, !task.done)
-                app.finishedNotice = task.done ? nil : FinishedNotice(task: task)
+            if task.done {
+                // Unticking is quiet.
+                withAnimation {
+                    app.repo.setTaskDone(task.id, false)
+                    app.finishedNotice = nil
+                }
+            } else if !crossing {
+                pops += 1
+                app.finishTask(task, reduceMotion: reduceMotion)
             }
         } label: {
-            Image(systemName: task.done ? "checkmark.circle.fill" : "circle")
+            Image(systemName: task.done || crossing ? "checkmark.circle.fill" : "circle")
                 .font(font)
                 .foregroundStyle(task.done ? Color.secondary : color)
+                .contentTransition(.symbolEffect(.replace))
+                .pop(pops)
+                .overlay { Burst(trigger: pops, color: color, size: 22) }
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(task.done ? "Mark \(task.title) as not done" : "Mark \(task.title) as done")
-        .sensoryFeedback(.success, trigger: task.done) { _, done in done }
+        .sensoryFeedback(trigger: crossing) { old, new in
+            guard !old, new else { return nil }
+            return app.lastTickWasBig ? .bigMoment : .tick(light: true)
+        }
+    }
+}
+
+/// A task's title, crossed out once it's done. Just after you tick it off,
+/// the line draws across from the left before the task moves to Finished.
+struct TaskTitle: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let task: TaskItem
+
+    var body: some View {
+        let crossing = app.crossingTasks.contains(task.id)
+        Text(task.title)
+            .strikethrough(task.done)
+            .foregroundStyle(task.done || crossing ? .secondary : .primary)
+            .overlay(alignment: .leading) {
+                if crossing {
+                    // The same words with the line, uncovered from the left.
+                    Text(task.title)
+                        .strikethrough()
+                        .foregroundStyle(.secondary)
+                        .transition(reduceMotion ? .identity
+                            : .modifier(active: Uncover(amount: 0), identity: Uncover(amount: 1)))
+                }
+            }
+    }
+}
+
+/// Shows only the leading part of a view, `amount` of the way across.
+private struct Uncover: ViewModifier {
+    let amount: CGFloat
+
+    func body(content: Content) -> some View {
+        content.mask(alignment: .leading) {
+            Rectangle().scaleEffect(x: amount, y: 1, anchor: .leading)
+        }
     }
 }
 
@@ -504,9 +578,7 @@ struct TaskRow: View {
                 editing = TaskDraft(task)
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(task.title)
-                        .strikethrough(task.done)
-                        .foregroundStyle(task.done ? .secondary : .primary)
+                    TaskTitle(task: task)
                     if let due {
                         Text(due.text)
                             .font(.subheadline)

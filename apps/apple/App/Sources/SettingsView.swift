@@ -7,6 +7,7 @@ struct SettingsView: View {
     @State private var connecting = false
     @State private var addingDevice = false
     @State private var changingPassword = false
+    @AppStorage(TickSound.settingKey) private var tickSound = true
 
     var body: some View {
         @Bindable var app = app
@@ -109,6 +110,16 @@ struct SettingsView: View {
                 Text("Appearance")
             } footer: {
                 Text("System follows your device's light or dark mode and accent colour\(isMac ? ", from System Settings → Appearance" : "")")
+            }
+
+            Section {
+                Toggle("Tick Sound", systemImage: "speaker.wave.2", isOn: $tickSound)
+            } header: {
+                Text("Sound")
+            } footer: {
+                Text(isMac
+                    ? "Play a soft tick when you tick off a habit or finish a task."
+                    : "Play a soft tick when you tick off a habit or finish a task. It stays quiet when your phone is on silent.")
             }
 
             Section {
