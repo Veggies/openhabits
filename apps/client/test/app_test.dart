@@ -259,6 +259,15 @@ void main() {
       ),
     );
 
+    // Clicking a square with the mouse opens its week, as a tap does.
+    final thisWeek = find.byWidgetPredicate(
+      (w) => w is Tooltip && (w.message ?? '').contains('To: Read five pages'),
+    );
+    expect(find.textContaining('To: Read five pages'), findsNothing);
+    await tester.tap(thisWeek, kind: PointerDeviceKind.mouse);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('To: Read five pages'), findsOneWidget);
+
     // Switching a habit off in the filter menu hides its row, and the
     // button says how many are showing.
     await tester.tap(find.text('All habits'));
@@ -613,6 +622,64 @@ void main() {
     await tester.tap(find.text('Start'));
     await tester.pump();
     expect(find.text('40:00'), findsOneWidget);
+    await tester.tap(find.byTooltip('Reset'));
+    await tester.pump();
+  });
+
+  testWidgets("focus: the hidden Skip button can't be clicked", (tester) async {
+    await pumpApp(tester, const Size(1400, 900));
+    await go(tester, 'Focus');
+    // Before you start, Skip is hidden but keeps its place.
+    await tester.tap(find.byTooltip('Skip'), warnIfMissed: false);
+    await tester.pump();
+    expect(find.text('25:00'), findsOneWidget);
+    expect(
+      find.text('Work on one thing until the timer ends.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets("focus: the keyboard can't change the length mid-session", (
+    tester,
+  ) async {
+    await pumpApp(tester, const Size(1400, 900));
+    await go(tester, 'Focus');
+    await tester.enterText(find.widgetWithText(TextField, '25'), '40');
+    await tester.tap(find.text('Start'));
+    await tester.pump();
+    expect(find.text('40:00'), findsOneWidget);
+
+    final lengthRow = [
+      find.widgetWithText(TextField, '40'),
+      find.byTooltip('5 minutes less'),
+      find.byTooltip('5 minutes more'),
+    ];
+    bool inLengthRow() {
+      final focused = FocusManager.instance.primaryFocus?.context;
+      if (focused == null) return false;
+      return lengthRow.any(
+        (f) => f.evaluate().any(
+          (e) =>
+              e == focused ||
+              find
+                  .descendant(
+                    of: f,
+                    matching: find.byElementPredicate((_) => true),
+                  )
+                  .evaluate()
+                  .contains(focused),
+        ),
+      );
+    }
+
+    // Starting takes the cursor out of the minutes box...
+    expect(inLengthRow(), isFalse);
+    // ...and Tab skips over the length while the timer runs.
+    for (var i = 0; i < 30; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(inLengthRow(), isFalse);
+    }
     await tester.tap(find.byTooltip('Reset'));
     await tester.pump();
   });

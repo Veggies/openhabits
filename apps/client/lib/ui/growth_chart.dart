@@ -368,69 +368,79 @@ class _WeekGridState extends State<_WeekGrid> {
       // follow the ring's (10 minus the 4 inset), so the gap is even.
       final changed = _changeIn(h, weeks[i]) != null;
       // Click or tap a square to see the week's details. Like every label
-      // in the app, it doesn't pop up on hover.
+      // in the app, it doesn't pop up on hover. Flutter's own tap-to-show
+      // ignores the mouse, so the square opens it itself.
       return Tooltip(
         message: _describe(h, weeks[i], w, today),
-        triggerMode: TooltipTriggerMode.tap,
+        triggerMode: TooltipTriggerMode.manual,
         showDuration: const Duration(seconds: 6),
-        child: Container(
-          width: cell,
-          height: cell,
-          margin: const EdgeInsets.only(right: gap),
-          // The ring sits outside the square, in the space between squares,
-          // so a changed week's square and number stay the same size.
-          child: Stack(
-            clipBehavior: Clip.none,
-            fit: StackFit.expand,
-            children: [
-              Container(
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: w.scheduled == 0 || w.done == 0
-                      ? null
-                      : perfect
-                      ? color
-                      : color.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(8),
-                  border: w.scheduled == 0 || w.done == 0
-                      ? Border.all(
-                          color: theme.colorScheme.outlineVariant.withValues(
-                            alpha: w.scheduled == 0 ? 0.4 : 1,
+        child: Builder(
+          builder: (context) => GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => context
+                .findAncestorStateOfType<TooltipState>()
+                ?.ensureTooltipVisible(),
+            child: Container(
+              width: cell,
+              height: cell,
+              margin: const EdgeInsets.only(right: gap),
+              // The ring sits outside the square, in the space between squares,
+              // so a changed week's square and number stay the same size.
+              child: Stack(
+                clipBehavior: Clip.none,
+                fit: StackFit.expand,
+                children: [
+                  Container(
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: w.scheduled == 0 || w.done == 0
+                          ? null
+                          : perfect
+                          ? color
+                          : color.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(8),
+                      border: w.scheduled == 0 || w.done == 0
+                          ? Border.all(
+                              color: theme.colorScheme.outlineVariant
+                                  .withValues(
+                                    alpha: w.scheduled == 0 ? 0.4 : 1,
+                                  ),
+                            )
+                          : null,
+                    ),
+                    child: w.scheduled == 0
+                        ? null
+                        : Text(
+                            '${w.done}',
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: perfect
+                                  ? onColor
+                                  : w.done == 0
+                                  ? theme.colorScheme.outline
+                                  : null,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        )
-                      : null,
-                ),
-                child: w.scheduled == 0
-                    ? null
-                    : Text(
-                        '${w.done}',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: perfect
-                              ? onColor
-                              : w.done == 0
-                              ? theme.colorScheme.outline
-                              : null,
-                          fontWeight: FontWeight.w600,
+                  ),
+                  if (changed)
+                    Positioned(
+                      left: -3,
+                      top: -3,
+                      right: -3,
+                      bottom: -3,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(
+                            color: theme.colorScheme.onSurface,
+                            width: 1.5,
+                          ),
                         ),
                       ),
-              ),
-              if (changed)
-                Positioned(
-                  left: -3,
-                  top: -3,
-                  right: -3,
-                  bottom: -3,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(11),
-                      border: Border.all(
-                        color: theme.colorScheme.onSurface,
-                        width: 1.5,
-                      ),
                     ),
-                  ),
-                ),
-            ],
+                ],
+              ),
+            ),
           ),
         ),
       );

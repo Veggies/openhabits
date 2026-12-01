@@ -242,8 +242,13 @@ class _TimerPanel extends StatelessWidget {
                   : focus.start,
             ),
             const SizedBox(width: 20),
-            Visibility.maintain(
+            // Hidden until a session starts, but keeping its place. It
+            // can't be clicked while hidden.
+            Visibility(
               visible: active,
+              maintainSize: true,
+              maintainAnimation: true,
+              maintainState: true,
               child: IconButton(
                 style: round,
                 tooltip: 'Skip',
@@ -260,32 +265,35 @@ class _TimerPanel extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: Column(
               children: [
-                // The length can't change mid-session.
-                IgnorePointer(
-                  ignoring: active,
-                  child: Opacity(
-                    opacity: active ? 0.5 : 1,
-                    child: row(
-                      '${_phaseName(focus.shown)} length',
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _MinutesField(focus: focus),
-                          const SizedBox(width: 8),
-                          Text(
-                            'min',
-                            style: TextStyle(color: scheme.onSurfaceVariant),
-                          ),
-                          const SizedBox(width: 8),
-                          _Stepper(
-                            less: '$steps less',
-                            more: '$steps more',
-                            onLess: () =>
-                                focus.setMinutes(focus.shown, length - step),
-                            onMore: () =>
-                                focus.setMinutes(focus.shown, length + step),
-                          ),
-                        ],
+                // The length can't change mid-session, by mouse or keyboard.
+                ExcludeFocus(
+                  excluding: active,
+                  child: IgnorePointer(
+                    ignoring: active,
+                    child: Opacity(
+                      opacity: active ? 0.5 : 1,
+                      child: row(
+                        '${_phaseName(focus.shown)} length',
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _MinutesField(focus: focus),
+                            const SizedBox(width: 8),
+                            Text(
+                              'min',
+                              style: TextStyle(color: scheme.onSurfaceVariant),
+                            ),
+                            const SizedBox(width: 8),
+                            _Stepper(
+                              less: '$steps less',
+                              more: '$steps more',
+                              onLess: () =>
+                                  focus.setMinutes(focus.shown, length - step),
+                              onMore: () =>
+                                  focus.setMinutes(focus.shown, length + step),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
