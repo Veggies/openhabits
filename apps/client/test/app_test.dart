@@ -392,7 +392,12 @@ void main() {
   });
 
   testWidgets('the Today column header stays on one line', (tester) async {
-    final repo = await pumpApp(tester, const Size(1400, 900));
+    // A Wednesday, so the week has a "Mon" column to compare with.
+    final repo = await pumpApp(
+      tester,
+      const Size(1400, 900),
+      clock: () => DateTime(2026, 11, 18, 12),
+    );
     repo.createHabit({
       'name': 'Read',
       'weekdays': [1, 2, 3, 4, 5, 6, 7],
