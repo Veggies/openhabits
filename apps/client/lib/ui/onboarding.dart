@@ -83,19 +83,22 @@ class _OnboardingState extends State<Onboarding> {
       // the content is centered inside it.
       body: SafeArea(
         child: LayoutBuilder(
-          builder: (context, viewport) => SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minWidth: max(0, viewport.maxWidth - 48),
-                minHeight: max(0, viewport.maxHeight - 48),
-              ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 480),
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 200),
-                    child: KeyedSubtree(key: ValueKey(step), child: page),
+          builder: (context, viewport) => SmoothScroll(
+            builder: (_, scroll) => SingleChildScrollView(
+              controller: scroll,
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minWidth: max(0, viewport.maxWidth - 48),
+                  minHeight: max(0, viewport.maxHeight - 48),
+                ),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 480),
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      child: KeyedSubtree(key: ValueKey(step), child: page),
+                    ),
                   ),
                 ),
               ),

@@ -119,10 +119,12 @@ void main() {
     addTearDown(() => dir.deleteSync(recursive: true));
     final path = '${dir.path}/data.sqlite';
     final app = LocalStore.open(path);
+    addTearDown(app.dispose);
     final appRepo = Repo(app);
     final read = appRepo.createHabit({'name': 'Read'});
 
     final tool = LocalStore.open(path, separateDevice: true);
+    addTearDown(tool.dispose);
     expect(tool.nodeId, isNot(app.nodeId));
     expect(runCommandOn(['check', 'Read'], Repo(tool)).status, 0);
 

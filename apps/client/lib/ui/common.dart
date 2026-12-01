@@ -9,6 +9,10 @@ import '../data/reminders.dart';
 import '../data/repo.dart';
 import '../data/sync_engine.dart';
 import 'celebrations.dart';
+import 'smooth_scroll.dart';
+
+export 'segmented.dart';
+export 'smooth_scroll.dart';
 
 /// App-wide services, available to every screen via [AppScope.of].
 class AppScope extends InheritedWidget {
@@ -268,6 +272,10 @@ const habitIcons = <String, IconData>{
   'no-tv': Icons.tv_off_outlined,
 };
 
+/// The bundled font for country flags (see pubspec.yaml). Windows' emoji
+/// font has no flags, so without it a flag shows as its two letters.
+const flagFontFamily = 'NotoColorEmojiFlags';
+
 /// A habit's icon is either one of [habitIcons] (stored by its key) or any
 /// single emoji, stored as itself. Matches the Apple app.
 bool isEmojiIcon(String icon) =>
@@ -432,14 +440,17 @@ class CenteredListView extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final side = max(0.0, (constraints.maxWidth - maxWidth) / 2);
-      return ListView(
-        padding:
-            padding.add(EdgeInsets.symmetric(horizontal: side)) as EdgeInsets,
-        children: children,
-      );
-    },
+  Widget build(BuildContext context) => SmoothScroll(
+    builder: (context, scroll) => LayoutBuilder(
+      builder: (context, constraints) {
+        final side = max(0.0, (constraints.maxWidth - maxWidth) / 2);
+        return ListView(
+          controller: scroll,
+          padding:
+              padding.add(EdgeInsets.symmetric(horizontal: side)) as EdgeInsets,
+          children: children,
+        );
+      },
+    ),
   );
 }

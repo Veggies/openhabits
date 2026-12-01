@@ -43,6 +43,7 @@ dependencies:
   timezone: ^0.11.2
   flutter_timezone: ^5.1.1
   emoji_picker_flutter: ^4.5.4
+  material_symbols_icons: ^4.2960.0
   ffi: ^2.2.0
 
 dev_dependencies:
@@ -67,11 +68,22 @@ flutter:
   assets:
     # The tick you hear when you tick something off (tool/make_tick_sound.py).
     - assets/sounds/tick.wav
+    # The flag font's license, which asks to ship with it.
+    - fonts/NotoColorEmoji-LICENSE.txt
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  # Country flags. Windows' own emoji font has none, so it shows a flag as
+  # its two letters ("JP"). This is Google's flags-only Noto Color Emoji
+  # (v2.051), used just for flags; other emoji keep the system's look. Its
+  # license (the SIL Open Font License) asks for it to ship with the font.
+  fonts:
+    - family: NotoColorEmojiFlags
+      fonts:
+        - asset: fonts/NotoColorEmoji-flagsonly.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

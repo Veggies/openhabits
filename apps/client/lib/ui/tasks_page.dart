@@ -38,15 +38,11 @@ class _TasksPageState extends State<TasksPage> {
   Widget build(BuildContext context) {
     final wide = isWide(context);
     final theme = Theme.of(context);
-    final picker = SegmentedButton<bool>(
-      showSelectedIcon: false,
-      segments: const [
-        ButtonSegment(value: false, label: Text('List')),
-        ButtonSegment(value: true, label: Text('Matrix')),
-      ],
-      selected: {_matrix},
-      onSelectionChanged: (s) => setState(() {
-        _matrix = s.first;
+    final picker = MacSegmented<bool>(
+      segments: const [(false, 'List'), (true, 'Matrix')],
+      selected: _matrix,
+      onChanged: (matrix) => setState(() {
+        _matrix = matrix;
         if (!_matrix) _showFinished = false;
       }),
     );
@@ -167,53 +163,56 @@ class FinishedTasksPanel extends StatelessWidget {
             : d == DateTime(today.year, today.month, today.day - 1)
             ? 'Yesterday'
             : fullDate(d);
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
-          children: [
-            if (onClose != null)
-              Row(
-                children: [
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: 8),
-                      child: Text(
-                        'Finished tasks',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
+        return SmoothScroll(
+          builder: (_, scroll) => ListView(
+            controller: scroll,
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
+            children: [
+              if (onClose != null)
+                Row(
+                  children: [
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: Text(
+                          'Finished tasks',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Close finished tasks',
-                    icon: const Icon(Icons.close),
-                    onPressed: onClose,
-                  ),
-                ],
-              ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-              child: Text(
-                days.isEmpty
-                    ? 'Tasks you finish will show up here.'
-                    : 'Click the tick to mark the task as unfinished.',
-                style: muted,
-              ),
-            ),
-            for (final d in days) ...[
+                    IconButton(
+                      tooltip: 'Close finished tasks',
+                      icon: const Icon(Icons.close),
+                      onPressed: onClose,
+                    ),
+                  ],
+                ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(8, 12, 8, 2),
+                padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
                 child: Text(
-                  label(d.day),
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.outline,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  days.isEmpty
+                      ? 'Tasks you finish will show up here.'
+                      : 'Click the tick to mark the task as unfinished.',
+                  style: muted,
                 ),
               ),
-              for (final t in d.tasks) TaskTile(task: t, showBox: true),
+              for (final d in days) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 12, 8, 2),
+                  child: Text(
+                    label(d.day),
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.outline,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                for (final t in d.tasks) TaskTile(task: t, showBox: true),
+              ],
             ],
-          ],
+          ),
         );
       },
     );
@@ -644,24 +643,27 @@ class _BoxState extends State<_Box> {
             ),
           ),
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.only(bottom: 8),
-              children: [
-                if (tasks.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-                    child: Text(
-                      box.hint,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.outline,
+            child: SmoothScroll(
+              builder: (_, scroll) => ListView(
+                controller: scroll,
+                padding: const EdgeInsets.only(bottom: 8),
+                children: [
+                  if (tasks.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                      child: Text(
+                        box.hint,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.outline,
+                        ),
                       ),
                     ),
-                  ),
-                for (final t in tasks) TaskTile(task: t, dense: true),
-                // Tasks finished today stay in the box, crossed out, so you
-                // can untick one. Older ones are in Finished tasks.
-                for (final t in done) TaskTile(task: t, dense: true),
-              ],
+                  for (final t in tasks) TaskTile(task: t, dense: true),
+                  // Tasks finished today stay in the box, crossed out, so you
+                  // can untick one. Older ones are in Finished tasks.
+                  for (final t in done) TaskTile(task: t, dense: true),
+                ],
+              ),
             ),
           ),
         ],

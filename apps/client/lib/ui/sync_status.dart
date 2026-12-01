@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../data/sync_engine.dart';
 import 'common.dart';
@@ -16,32 +17,32 @@ class SyncStatusButton extends StatelessWidget {
       final scheme = Theme.of(context).colorScheme;
       final (icon, color, tip) = switch (sync.status) {
         SyncStatus.notConfigured => (
-          Icons.cloud_off,
+          Symbols.cloud_off,
           scheme.outline,
           'Not connected to a server',
         ),
-        SyncStatus.syncing => (Icons.cloud_sync, scheme.primary, 'Syncing…'),
+        SyncStatus.syncing => (Symbols.cloud_sync, scheme.primary, 'Syncing…'),
         SyncStatus.idle => (
-          Icons.cloud_done,
+          Symbols.cloud_done,
           Colors.green,
           sync.lastSynced == null
               ? 'Connected'
               : 'Synced at ${clockLabel(context, sync.lastSynced!)}',
         ),
         SyncStatus.error => (
-          Icons.cloud_off,
+          Symbols.cloud_off,
           scheme.error,
           sync.lastError ?? "Couldn't sync just now",
         ),
         SyncStatus.signedOut => (
-          Icons.cloud_off,
+          Symbols.cloud_off,
           scheme.error,
           "You've been signed out. Sign back in from Settings to keep syncing.",
         ),
       };
       return IconButton(
         tooltip: tip,
-        icon: Icon(icon, color: color),
+        icon: Icon(icon, color: color, size: 20),
         onPressed: sync.syncNow,
       );
     },

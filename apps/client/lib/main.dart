@@ -135,13 +135,33 @@ class _AppState extends State<App> {
   );
 }
 
-ThemeData _theme(Color seed, Brightness brightness) => ThemeData(
+ThemeData _theme(Color seed, Brightness brightness) {
+  final base = _baseTheme(seed, brightness);
+  // Thin line icons, closer to the Mac's than Material's classic ones. Only
+  // the weight changes: the theme's icon colour has to stay, or icons
+  // without a colour of their own (like the Settings gear) turn black.
+  return base.copyWith(iconTheme: base.iconTheme.copyWith(weight: iconWeight));
+}
+
+ThemeData _baseTheme(Color seed, Brightness brightness) => ThemeData(
   colorSchemeSeed: seed,
   brightness: brightness,
   // The spreading "ripple" on tap is an Android convention; on a computer
   // it looks like a glitch, so only hover and press highlights are kept.
   splashFactory: NoSplash.splashFactory,
+  // Draws country flags, which Windows' emoji font doesn't have.
+  fontFamilyFallback: const [flagFontFamily],
+  // Nothing pops up when the pointer rests on something. The labels are
+  // still there for screen readers, and a long press still shows them on a
+  // touch screen. (Hiding tooltips outright would take the labels too.)
+  tooltipTheme: const TooltipThemeData(waitDuration: hoverNever),
 );
+
+/// The line weight of the app's Material Symbols: light, like the Mac's.
+const double iconWeight = 300;
+
+/// Long enough that a hover label never appears.
+const hoverNever = Duration(days: 365);
 
 /// Shows the setup wizard until it has been completed on this device.
 class _Root extends StatefulWidget {

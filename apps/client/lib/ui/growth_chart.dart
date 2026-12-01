@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:core/core.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -275,7 +278,7 @@ class _WeekGrid extends StatefulWidget {
 }
 
 class _WeekGridState extends State<_WeekGrid> {
-  final _scroll = ScrollController();
+  final _scroll = SmoothScrollController();
 
   static const cell = 34.0, gap = 6.0, header = 40.0, section = 36.0;
 
@@ -367,12 +370,10 @@ class _WeekGridState extends State<_WeekGrid> {
       // you changed your version of the habit. The inner square's corners
       // follow the ring's (10 minus the 4 inset), so the gap is even.
       final changed = _changeIn(h, weeks[i]) != null;
-      // Hover with a mouse, or tap, to see the week's details.
-      return Tooltip(
-        message: _describe(h, weeks[i], w, today),
-        waitDuration: const Duration(milliseconds: 150),
-        triggerMode: TooltipTriggerMode.tap,
-        showDuration: const Duration(seconds: 6),
+      // Click or tap a square to see the week's details. Like every label
+      // in the app, it doesn't pop up on hover.
+      return _WeekDetails(
+        details: _describe(h, weeks[i], w, today),
         child: Container(
           width: cell,
           height: cell,
@@ -750,6 +751,150 @@ class _Nothing extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A week's details, shown in a small bubble when you click or tap its
+/// square, and gone after a few seconds or when you click anywhere else.
+/// Unlike a tooltip, nothing opens on hover, even moving on from an open
+/// one. Screen readers hear the details as the square's description.
+class _WeekDetails extends StatefulWidget {
+  final String details;
+  final Widget child;
+  const _WeekDetails({required this.details, required this.child});
+
+  @override
+  State<_WeekDetails> createState() => _WeekDetailsState();
+}
+
+class _WeekDetailsState extends State<_WeekDetails> {
+  final _portal = OverlayPortalController();
+  final _link = LayerLink();
+  Timer? _hide;
+
+  /// Whether the bubble goes above the square, when there's no room below.
+  bool _above = false;
+
+  /// How far the bubble moves sideways from the square's centre, so it
+  /// stays inside the window near its edges.
+  double _shift = 0;
+
+  static const _maxWidth = 320.0;
+  static const _padding = EdgeInsets.symmetric(horizontal: 10, vertical: 6);
+  static const _margin = 8.0;
+
+  TextStyle? _style(ThemeData theme) => theme.textTheme.bodySmall?.copyWith(
+    color: theme.colorScheme.onInverseSurface,
+  );
+
+  void _toggle() {
+    if (_portal.isShowing) return _close();
+    final box = context.findRenderObject() as RenderBox;
+    final screen = MediaQuery.sizeOf(context);
+    final bottom = box.localToGlobal(box.size.bottomCenter(Offset.zero)).dy;
+    final centre = box.localToGlobal(box.size.center(Offset.zero)).dx;
+    // Measure the bubble, then keep it inside the window.
+    final text = TextPainter(
+      text: TextSpan(text: widget.details, style: _style(Theme.of(context))),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: _maxWidth - _padding.horizontal);
+    final width = text.width + _padding.horizontal;
+    text.dispose();
+    final left = centre - width / 2;
+    final fitted = left.clamp(
+      _margin,
+      math.max(_margin, screen.width - width - _margin),
+    );
+    setState(() {
+      _above = bottom > screen.height * 0.6;
+      _shift = fitted - left;
+    });
+    _portal.show();
+    _hide?.cancel();
+    _hide = Timer(const Duration(seconds: 6), _close);
+    // Scrolling closes it, since it was placed for where the square was.
+    for (
+      var scrollable = Scrollable.maybeOf(context);
+      scrollable != null;
+      scrollable = Scrollable.maybeOf(scrollable.context)
+    ) {
+      scrollable.position.addListener(_close);
+      _watching.add(scrollable.position);
+    }
+  }
+
+  /// The scrolling areas around the square, watched while the bubble's open.
+  final _watching = <ScrollPosition>[];
+
+  void _close() {
+    _hide?.cancel();
+    for (final position in _watching) {
+      position.removeListener(_close);
+    }
+    _watching.clear();
+    if (_portal.isShowing) _portal.hide();
+  }
+
+  @override
+  void dispose() {
+    _hide?.cancel();
+    for (final position in _watching) {
+      position.removeListener(_close);
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return TapRegion(
+      groupId: this,
+      onTapOutside: (_) => _close(),
+      child: CompositedTransformTarget(
+        link: _link,
+        child: OverlayPortal(
+          controller: _portal,
+          overlayChildBuilder: (context) => Align(
+            alignment: Alignment.topLeft,
+            child: CompositedTransformFollower(
+              link: _link,
+              targetAnchor: _above
+                  ? Alignment.topCenter
+                  : Alignment.bottomCenter,
+              followerAnchor: _above
+                  ? Alignment.bottomCenter
+                  : Alignment.topCenter,
+              offset: Offset(_shift, _above ? -6 : 6),
+              child: TapRegion(
+                groupId: this,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: _maxWidth),
+                  child: Container(
+                    padding: _padding,
+                    decoration: BoxDecoration(
+                      color: scheme.inverseSurface,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(widget.details, style: _style(theme)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          child: Semantics(
+            button: true,
+            tooltip: widget.details,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _toggle,
+              child: widget.child,
+            ),
+          ),
+        ),
       ),
     );
   }

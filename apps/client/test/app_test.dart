@@ -39,7 +39,7 @@ Future<Repo> pumpApp(
 /// tabs across the top on computers.
 Finder nav(String label) => find.descendant(
   of: find.byWidgetPredicate(
-    (w) => w is NavigationBar || w is SegmentedButton<AppTab>,
+    (w) => w is NavigationBar || w is MacSegmented<AppTab>,
   ),
   matching: find.text(label),
 );
@@ -160,6 +160,79 @@ void main() {
     });
   }
 
+  testWidgets("a Progress square's details stay inside the window", (
+    tester,
+  ) async {
+    const size = Size(600, 900);
+    final repo = await pumpApp(tester, size);
+    final today = dateOnly(DateTime.now());
+    final id = repo.createHabit({
+      'name': 'A habit with quite a long name, to make a wide bubble',
+      'weekdays': [1, 2, 3, 4, 5, 6, 7],
+    });
+    repo.updateHabit(id, {
+      'createdAt': addDays(today, -40).toUtc().toIso8601String(),
+    });
+    await go(tester, 'Progress');
+    final squares = find.byWidgetPredicate(
+      (w) => w is Semantics && (w.properties.tooltip ?? '').contains('Week'),
+    );
+    expect(squares, findsWidgets);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    for (var i = 0; i < squares.evaluate().length; i++) {
+      final square = squares.at(i);
+      final at = tester.getCenter(square);
+      if (at.dx < 0 || at.dx > size.width) continue; // scrolled out of view
+      final details = tester.widget<Semantics>(square).properties.tooltip!;
+      await mouse.moveTo(at);
+      await mouse.down(at);
+      await mouse.up();
+      await tester.pump();
+      final bubble = tester.getRect(find.text(details));
+      expect(bubble.left, greaterThanOrEqualTo(0));
+      expect(bubble.right, lessThanOrEqualTo(size.width));
+      // Click again to close it.
+      await mouse.down(at);
+      await mouse.up();
+      await tester.pump();
+    }
+    await mouse.removePointer();
+  });
+
+  testWidgets("scrolling closes a Progress square's details", (tester) async {
+    final repo = await pumpApp(tester, const Size(1000, 500));
+    for (var i = 0; i < 12; i++) {
+      repo.createHabit({'name': 'Habit $i'});
+    }
+    await go(tester, 'Progress');
+    final square = find
+        .byWidgetPredicate(
+          (w) =>
+              w is Semantics &&
+              (w.properties.tooltip ?? '').startsWith('Habit 0\n'),
+        )
+        .first;
+    final details = tester.widget<Semantics>(square).properties.tooltip!;
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(square));
+    await mouse.down(tester.getCenter(square));
+    await mouse.up();
+    await tester.pump();
+    expect(find.text(details), findsOneWidget);
+    // A wheel notch scrolls the page, and the bubble goes rather than
+    // drifting with its square.
+    await tester.sendEventToBinding(
+      PointerScrollEvent(
+        position: const Offset(500, 450),
+        scrollDelta: const Offset(0, 100),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(details), findsNothing);
+    await mouse.removePointer();
+  });
+
   testWidgets('size check-in: grow it, and see it on the Progress tab', (
     tester,
   ) async {
@@ -199,10 +272,7 @@ void main() {
     await tester.tap(find.text('Make it bigger'));
     await tester.pumpAndSettle();
     expect(repo.habit(id)!.plan.twoMinute, 'Read five pages');
-    expect(
-      find.byTooltip('Grown from: Read one page  →  Read five pages'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Read five pages'), findsOneWidget);
     expect(find.text('Time for a check-in'), findsNothing);
 
     final scroll = repo.createHabit({
@@ -242,25 +312,50 @@ void main() {
       findsOneWidget,
     );
 
-    // Hovering or tapping a square says how that week went, and what the
-    // version changed from and to.
+    // Clicking or tapping a square says how that week went, and what the
+    // version changed from and to. Screen readers hear it too.
     final week = repo.weekRecord(
       repo.habit(id)!,
       startOfWeek(today, repo.weekStart),
     );
-    final messages = [
-      for (final t in tester.widgetList<Tooltip>(find.byType(Tooltip)))
-        t.message ?? '',
-    ];
-    expect(
-      messages,
-      contains(
+    final details =
         'Read\nThis week: ${week.done} of ${week.scheduled} '
         'day${week.scheduled == 1 ? '' : 's'} so far\n\n'
         'You changed your version on ${fullDate(today)}\n'
-        'From: Read one page\nTo: Read five pages',
-      ),
+        'From: Read one page\nTo: Read five pages';
+    Finder square(String details) => find.byWidgetPredicate(
+      (w) => w is Semantics && w.properties.tooltip == details,
     );
+    expect(square(details), findsOneWidget);
+
+    // Clicking a square with the mouse opens its week, as a tap does.
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(5, 5));
+    Future<void> click(Offset at) async {
+      await mouse.moveTo(at);
+      await mouse.down(at);
+      await mouse.up();
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    expect(find.text(details), findsNothing);
+    await click(tester.getCenter(square(details)));
+    expect(find.text(details), findsOneWidget);
+
+    // Moving the mouse on to another square doesn't open that one: only a
+    // click does.
+    final lastWeekStart = addDays(startOfWeek(today, repo.weekStart), -7);
+    final lastWeek = repo.weekRecord(repo.habit(id)!, lastWeekStart);
+    final lastWeekDetails =
+        'Read\nWeek of ${shortDate(lastWeekStart)}: '
+        '${lastWeek.done} of ${lastWeek.scheduled} days';
+    await mouse.moveTo(tester.getCenter(square(lastWeekDetails)));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text(lastWeekDetails), findsNothing);
+    // A click anywhere else closes it.
+    await click(const Offset(5, 5));
+    expect(find.text(details), findsNothing);
+    await mouse.removePointer();
 
     // Switching a habit off in the filter menu hides its row, and the
     // button says how many are showing.
@@ -294,6 +389,110 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.streak(repo.habits.single), 1);
     expect(find.byTooltip('A streak of 1 day'), findsOneWidget);
+  });
+
+  testWidgets(
+    'on a wide window, rows fill it like the Mac, with no hover text on the plan',
+    (tester) async {
+      final repo = await pumpApp(tester, const Size(2400, 900));
+      repo.createHabit({
+        'name': 'Read',
+        'weekdays': [1, 2, 3, 4, 5, 6, 7],
+        'twoMinute': 'Read one page',
+        'stackAfter': 'pour my coffee',
+      });
+      await tester.pumpAndSettle();
+
+      // The week sits at the window's right edge rather than in a centered
+      // column, under its day labels.
+      final today = tester.getCenter(find.byTooltip('Done today'));
+      expect(today.dx, greaterThan(2400 - 400));
+      expect(tester.getCenter(find.text('Today').last).dx, today.dx);
+
+      // The plan line shows as text, with nothing popping up over it.
+      final plan = find.text('Read one page · After I pour my coffee');
+      expect(plan, findsOneWidget);
+      expect(
+        find.ancestor(of: plan, matching: find.byType(Tooltip)),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets('resting the pointer on something shows no pop-up', (
+    tester,
+  ) async {
+    final repo = await pumpApp(tester, const Size(1400, 900));
+    repo.createHabit({'name': 'Read'});
+    await tester.pumpAndSettle();
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    for (final label in ['Done today', 'A streak of 0 days']) {
+      await mouse.moveTo(tester.getCenter(find.byTooltip(label)));
+      await tester.pump(const Duration(seconds: 3));
+      // Only the label kept for screen readers, never a pop-up.
+      expect(find.text(label), findsNothing);
+    }
+  });
+
+  testWidgets('the new habit page has short day capsules, like the Mac', (
+    tester,
+  ) async {
+    await pumpApp(tester, const Size(1400, 900));
+    await tester.tap(find.text('New habit'));
+    await tester.pumpAndSettle();
+    final day = find.ancestor(
+      of: find.text('Sun'),
+      matching: find.byType(InkWell),
+    );
+    expect(tester.getSize(day).height, lessThanOrEqualTo(36));
+    expect(find.byType(MacSegmented<HabitKind>), findsOneWidget);
+  });
+
+  testWidgets('focus: one centred column, like the Mac', (tester) async {
+    await pumpApp(tester, const Size(1400, 900));
+    await go(tester, 'Focus');
+    final start = tester.getCenter(find.text('Start'));
+    final pomodoros = tester.getCenter(find.text("Today's pomodoros"));
+    // Below the timer, not in a sidebar beside it.
+    expect(pomodoros.dy, greaterThan(start.dy));
+    expect((pomodoros.dx - start.dx).abs(), lessThan(340));
+    expect(find.byType(VerticalDivider), findsNothing);
+  });
+
+  testWidgets('the top bar uses light line icons, like the Mac', (
+    tester,
+  ) async {
+    await pumpApp(tester, const Size(1400, 900));
+    final gear = find.descendant(
+      of: find.byTooltip('Settings'),
+      matching: find.byType(Icon),
+    );
+    final icon = tester.widget<Icon>(gear);
+    expect(icon.icon!.fontFamily, startsWith('MaterialSymbols'));
+    expect(icon.size, 20);
+    final style = IconTheme.of(tester.element(gear));
+    expect(style.weight, iconWeight);
+    // It keeps the theme's colour rather than turning black.
+    final scheme = Theme.of(tester.element(gear)).colorScheme;
+    expect(style.color, isNot(Colors.black));
+    expect([scheme.onSurface, scheme.onSurfaceVariant], contains(style.color));
+  });
+
+  testWidgets('in dark mode the Settings gear is light, so it shows', (
+    tester,
+  ) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await pumpApp(tester, const Size(1400, 900));
+    final gear = find.descendant(
+      of: find.byTooltip('Settings'),
+      matching: find.byType(Icon),
+    );
+    final color = IconTheme.of(tester.element(gear)).color!;
+    expect(color.computeLuminance(), greaterThan(0.4));
   });
 
   testWidgets('the tour can be taken again from Settings', (tester) async {
@@ -512,6 +711,77 @@ void main() {
     await tester.tap(find.text('Start'));
     await tester.pump();
     expect(find.text('40:00'), findsOneWidget);
+    await tester.tap(find.byTooltip('Reset'));
+    await tester.pump();
+  });
+
+  testWidgets('focus: screen readers hear what the sound switch is for', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pumpApp(tester, const Size(1400, 900));
+    await go(tester, 'Focus');
+    expect(
+      tester.getSemantics(find.byType(Switch)),
+      isSemantics(label: "Play a sound when time's up"),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets("focus: the hidden Skip button can't be clicked", (tester) async {
+    await pumpApp(tester, const Size(1400, 900));
+    await go(tester, 'Focus');
+    // Before you start, Skip is hidden but keeps its place.
+    await tester.tap(find.byTooltip('Skip'), warnIfMissed: false);
+    await tester.pump();
+    expect(find.text('25:00'), findsOneWidget);
+    expect(
+      find.text('Work on one thing until the timer ends.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets("focus: the keyboard can't change the length mid-session", (
+    tester,
+  ) async {
+    await pumpApp(tester, const Size(1400, 900));
+    await go(tester, 'Focus');
+    await tester.enterText(find.widgetWithText(TextField, '25'), '40');
+    await tester.tap(find.text('Start'));
+    await tester.pump();
+    expect(find.text('40:00'), findsOneWidget);
+
+    final lengthRow = [
+      find.widgetWithText(TextField, '40'),
+      find.byTooltip('5 minutes less'),
+      find.byTooltip('5 minutes more'),
+    ];
+    bool inLengthRow() {
+      final focused = FocusManager.instance.primaryFocus?.context;
+      if (focused == null) return false;
+      return lengthRow.any(
+        (f) => f.evaluate().any(
+          (e) =>
+              e == focused ||
+              find
+                  .descendant(
+                    of: f,
+                    matching: find.byElementPredicate((_) => true),
+                  )
+                  .evaluate()
+                  .contains(focused),
+        ),
+      );
+    }
+
+    // Starting takes the cursor out of the minutes box...
+    expect(inLengthRow(), isFalse);
+    // ...and Tab skips over the length while the timer runs.
+    for (var i = 0; i < 30; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(inLengthRow(), isFalse);
+    }
     await tester.tap(find.byTooltip('Reset'));
     await tester.pump();
   });
@@ -765,6 +1035,9 @@ void main() {
     expect(find.text("You've earned a reward"), findsNothing);
     await go(tester, 'Focus');
 
+    // The rewards card sits under the timer now, so scroll down to it.
+    await tester.ensureVisible(find.text('Take back'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Take back'));
     await tester.pumpAndSettle();
     expect(find.text('🍅 2 to spend today'), findsOneWidget);

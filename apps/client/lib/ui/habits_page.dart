@@ -195,9 +195,11 @@ class _HabitList extends StatelessWidget {
     ];
     final progress = repo.todayProgress();
 
+    // Fills the window, like the Mac app: names take the spare room and
+    // the week sits on the right.
     return CenteredListView(
-      maxWidth: 760,
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
+      maxWidth: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
       children: [
         // On computers there's no title bar, so the page names itself and
         // holds the New habit button.
@@ -394,9 +396,9 @@ String _names(List<Habit> habits) {
 /// Room for each day's circle, so the day labels line up above them.
 const double _daySlot = 38;
 
-/// Width of the name column on wide screens. A fixed width keeps every
-/// habit's circles in the same place, right beside its name.
-const double _nameWidth = 260;
+/// The gap after the week on wide screens. The week lines up on the right,
+/// as on the Mac, so every habit's circles sit under the day labels.
+const double _rowEnd = 8;
 
 /// The avatar plus the gap after it.
 const double _avatarSlot = 12 + 32 + 10;
@@ -454,14 +456,14 @@ class _Section extends StatelessWidget {
               child: wide
                   ? Row(
                       children: [
-                        SizedBox(
-                          width: _avatarSlot + _nameWidth,
+                        Expanded(
                           child: Padding(
                             padding: const EdgeInsets.only(left: 8),
                             child: heading,
                           ),
                         ),
                         labels,
+                        const SizedBox(width: _rowEnd),
                       ],
                     )
                   // Narrow: each row labels its own days, so the header is
@@ -561,7 +563,8 @@ class _HabitRow extends StatelessWidget {
 
     // If you missed it last time, a note in amber goes under the plan
     // (not in its place, so the small version and the cue still show).
-    // Hovering it shows the full "never miss twice" message.
+    // Like the Mac app, nothing pops up on hover; screen readers get the
+    // full "never miss twice" message.
     final missed = !checkedToday && repo.missedLastTime(habit);
     final missedLine = habit.isQuit
         ? "Yesterday wasn't a clear day"
@@ -571,7 +574,6 @@ class _HabitRow extends StatelessWidget {
         : plan.twoMinute.isNotEmpty
         ? 'You missed this last time, so try not to miss it two days in a row. Even the small version counts: "${plan.twoMinute}".'
         : 'You missed this last time, so try not to miss it two days in a row. Even doing a tiny bit counts.';
-    final hover = plan.sizeHistory.length > 1 ? versionLine(plan) : details;
 
     final nameColumn = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -596,14 +598,11 @@ class _HabitRow extends StatelessWidget {
           ],
         ),
         if (details.isNotEmpty)
-          Tooltip(
-            message: hover,
-            child: Text(
-              details,
-              style: small,
-              maxLines: wide ? 1 : 2,
-              overflow: TextOverflow.ellipsis,
-            ),
+          Text(
+            details,
+            style: small,
+            maxLines: wide ? 1 : 2,
+            overflow: TextOverflow.ellipsis,
           ),
         if (missed)
           Tooltip(
@@ -702,11 +701,12 @@ class _HabitRow extends StatelessWidget {
                   ? Row(
                       children: [
                         avatar,
-                        SizedBox(width: _nameWidth, child: nameColumn),
-                        week,
-                        const SizedBox(width: 12),
+                        Expanded(child: nameColumn),
+                        const SizedBox(width: 8),
                         stat,
-                        const Spacer(),
+                        const SizedBox(width: 12),
+                        week,
+                        const SizedBox(width: _rowEnd),
                       ],
                     )
                   : Column(
