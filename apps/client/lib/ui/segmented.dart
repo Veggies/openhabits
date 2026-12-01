@@ -45,6 +45,8 @@ class MacSegmented<T> extends StatelessWidget {
     final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
     Widget row = Stack(
+      // The options fill the track's height, so the whole pill is clickable.
+      fit: StackFit.expand,
       children: [
         if (index >= 0)
           Positioned.fill(
@@ -91,14 +93,17 @@ class MacSegmented<T> extends StatelessWidget {
     );
     if (!expand) row = IntrinsicWidth(child: row);
 
-    return Container(
-      height: _height,
-      padding: const EdgeInsets.all(_inset),
-      decoration: BoxDecoration(
-        color: track,
-        borderRadius: BorderRadius.circular(_height),
+    // At least 30 high, and taller when bigger text needs the room.
+    return IntrinsicHeight(
+      child: Container(
+        constraints: const BoxConstraints(minHeight: _height),
+        padding: const EdgeInsets.all(_inset),
+        decoration: BoxDecoration(
+          color: track,
+          borderRadius: BorderRadius.circular(_height),
+        ),
+        child: row,
       ),
-      child: row,
     );
   }
 }
