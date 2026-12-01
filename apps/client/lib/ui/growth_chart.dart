@@ -815,16 +815,35 @@ class _WeekDetailsState extends State<_WeekDetails> {
     _portal.show();
     _hide?.cancel();
     _hide = Timer(const Duration(seconds: 6), _close);
+    // Scrolling closes it, since it was placed for where the square was.
+    for (
+      var scrollable = Scrollable.maybeOf(context);
+      scrollable != null;
+      scrollable = Scrollable.maybeOf(scrollable.context)
+    ) {
+      scrollable.position.addListener(_close);
+      _watching.add(scrollable.position);
+    }
   }
+
+  /// The scrolling areas around the square, watched while the bubble's open.
+  final _watching = <ScrollPosition>[];
 
   void _close() {
     _hide?.cancel();
+    for (final position in _watching) {
+      position.removeListener(_close);
+    }
+    _watching.clear();
     if (_portal.isShowing) _portal.hide();
   }
 
   @override
   void dispose() {
     _hide?.cancel();
+    for (final position in _watching) {
+      position.removeListener(_close);
+    }
     super.dispose();
   }
 

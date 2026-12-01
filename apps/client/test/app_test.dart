@@ -200,6 +200,39 @@ void main() {
     await mouse.removePointer();
   });
 
+  testWidgets("scrolling closes a Progress square's details", (tester) async {
+    final repo = await pumpApp(tester, const Size(1000, 500));
+    for (var i = 0; i < 12; i++) {
+      repo.createHabit({'name': 'Habit $i'});
+    }
+    await go(tester, 'Progress');
+    final square = find
+        .byWidgetPredicate(
+          (w) =>
+              w is Semantics &&
+              (w.properties.tooltip ?? '').startsWith('Habit 0\n'),
+        )
+        .first;
+    final details = tester.widget<Semantics>(square).properties.tooltip!;
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(square));
+    await mouse.down(tester.getCenter(square));
+    await mouse.up();
+    await tester.pump();
+    expect(find.text(details), findsOneWidget);
+    // A wheel notch scrolls the page, and the bubble goes rather than
+    // drifting with its square.
+    await tester.sendEventToBinding(
+      PointerScrollEvent(
+        position: const Offset(500, 450),
+        scrollDelta: const Offset(0, 100),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(details), findsNothing);
+    await mouse.removePointer();
+  });
+
   testWidgets('size check-in: grow it, and see it on the Progress tab', (
     tester,
   ) async {
