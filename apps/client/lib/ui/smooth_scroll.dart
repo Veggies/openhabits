@@ -51,22 +51,45 @@ class _GlidingScrollPosition extends ScrollPositionWithSingleContext {
       super.pointerScroll(delta);
       return;
     }
-    final gliding = _target != null && activity is DrivenScrollActivity;
+    final gliding = _target != null && activity is _WheelGlide;
     final from = gliding ? _target! : pixels;
     final to = (from + delta).clamp(minScrollExtent, maxScrollExtent);
     if (to == from) return;
     _target = to;
-    animateTo(
-      to,
+    final glide = _WheelGlide(
+      this,
+      from: pixels,
+      to: to,
       duration: wheelGlideDuration,
       curve: Curves.easeOutCubic,
-    ).whenComplete(() {
+      vsync: context.vsync,
+    );
+    beginActivity(glide);
+    glide.done.whenComplete(() {
       if (_target == to) _target = null;
     });
     updateUserScrollDirection(
       delta > 0 ? ScrollDirection.reverse : ScrollDirection.forward,
     );
   }
+}
+
+/// A wheel glide. Unlike Flutter's own scroll animation, it lets clicks and
+/// wheel notches through to what's in the list while it moves, so you can
+/// click a row or scroll a list inside the page straight after a notch.
+/// Dragging still stops it, as before.
+class _WheelGlide extends DrivenScrollActivity {
+  _WheelGlide(
+    super.delegate, {
+    required super.from,
+    required super.to,
+    required super.duration,
+    required super.curve,
+    required super.vsync,
+  });
+
+  @override
+  bool get shouldIgnorePointer => false;
 }
 
 /// Gives [builder] a [SmoothScrollController] for its scroll view, and

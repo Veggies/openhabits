@@ -6,18 +6,22 @@ import 'package:material_ui/material_ui.dart';
 /// A mouse-wheel notch should glide the list to where it points, rather
 /// than jump there in one frame.
 void main() {
-  Widget list({bool reduceMotion = false}) => MaterialApp(
-    home: MediaQuery(
-      data: MediaQueryData(disableAnimations: reduceMotion),
-      child: CenteredListView(
-        maxWidth: 600,
-        children: [
-          for (var i = 0; i < 100; i++)
-            SizedBox(height: 50, child: Text('Row $i')),
-        ],
-      ),
-    ),
-  );
+  Widget list({bool reduceMotion = false, void Function(int)? onTap}) =>
+      MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(disableAnimations: reduceMotion),
+          child: CenteredListView(
+            maxWidth: 600,
+            children: [
+              for (var i = 0; i < 100; i++)
+                GestureDetector(
+                  onTap: () => onTap?.call(i),
+                  child: SizedBox(height: 50, child: Text('Row $i')),
+                ),
+            ],
+          ),
+        ),
+      );
 
   double offset(WidgetTester tester) =>
       tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels;
@@ -66,5 +70,68 @@ void main() {
     await wheel(tester, 100);
     await tester.pump();
     expect(offset(tester), 100);
+  });
+
+  testWidgets('you can click a row while the list is still gliding', (
+    tester,
+  ) async {
+    final tapped = <int>[];
+    await tester.pumpWidget(list(onTap: tapped.add));
+    await wheel(tester, 100);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    // Mid-glide, the click still reaches the row under the pointer.
+    await tester.tap(find.text('Row 5'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(tapped, [5]);
+  });
+
+  testWidgets('a list inside the list scrolls while the outer one glides', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CenteredListView(
+          maxWidth: 600,
+          children: [
+            const SizedBox(height: 50, child: Text('Top')),
+            SizedBox(
+              height: 200,
+              child: ListView(
+                key: const ValueKey('inner'),
+                children: [
+                  for (var i = 0; i < 50; i++)
+                    SizedBox(height: 50, child: Text('Inner $i')),
+                ],
+              ),
+            ),
+            for (var i = 0; i < 100; i++)
+              SizedBox(height: 50, child: Text('Row $i')),
+          ],
+        ),
+      ),
+    );
+    final outer = tester.state<ScrollableState>(find.byType(Scrollable).first);
+    final inner = tester.state<ScrollableState>(
+      find.descendant(
+        of: find.byKey(const ValueKey('inner')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    // A notch over the top of the page starts the outer glide...
+    await tester.sendEventToBinding(
+      pointer.hover(tester.getCenter(find.text('Top'))),
+    );
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, 10)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    // ...and a notch over the inner list moments later scrolls that list.
+    final over = tester.getCenter(find.byKey(const ValueKey('inner')));
+    await tester.sendEventToBinding(pointer.hover(over));
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, 100)));
+    await tester.pumpAndSettle();
+    expect(inner.position.pixels, 100);
+    expect(outer.position.pixels, 10);
   });
 }
