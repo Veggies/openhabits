@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -368,79 +370,67 @@ class _WeekGridState extends State<_WeekGrid> {
       // follow the ring's (10 minus the 4 inset), so the gap is even.
       final changed = _changeIn(h, weeks[i]) != null;
       // Click or tap a square to see the week's details. Like every label
-      // in the app, it doesn't pop up on hover. Flutter's own tap-to-show
-      // ignores the mouse, so the square opens it itself.
-      return Tooltip(
-        message: _describe(h, weeks[i], w, today),
-        triggerMode: TooltipTriggerMode.manual,
-        showDuration: const Duration(seconds: 6),
-        child: Builder(
-          builder: (context) => GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => context
-                .findAncestorStateOfType<TooltipState>()
-                ?.ensureTooltipVisible(),
-            child: Container(
-              width: cell,
-              height: cell,
-              margin: const EdgeInsets.only(right: gap),
-              // The ring sits outside the square, in the space between squares,
-              // so a changed week's square and number stay the same size.
-              child: Stack(
-                clipBehavior: Clip.none,
-                fit: StackFit.expand,
-                children: [
-                  Container(
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: w.scheduled == 0 || w.done == 0
-                          ? null
-                          : perfect
-                          ? color
-                          : color.withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(8),
-                      border: w.scheduled == 0 || w.done == 0
-                          ? Border.all(
-                              color: theme.colorScheme.outlineVariant
-                                  .withValues(
-                                    alpha: w.scheduled == 0 ? 0.4 : 1,
-                                  ),
-                            )
-                          : null,
-                    ),
-                    child: w.scheduled == 0
-                        ? null
-                        : Text(
-                            '${w.done}',
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              color: perfect
-                                  ? onColor
-                                  : w.done == 0
-                                  ? theme.colorScheme.outline
-                                  : null,
-                              fontWeight: FontWeight.w600,
-                            ),
+      // in the app, it doesn't pop up on hover.
+      return _WeekDetails(
+        details: _describe(h, weeks[i], w, today),
+        child: Container(
+          width: cell,
+          height: cell,
+          margin: const EdgeInsets.only(right: gap),
+          // The ring sits outside the square, in the space between squares,
+          // so a changed week's square and number stay the same size.
+          child: Stack(
+            clipBehavior: Clip.none,
+            fit: StackFit.expand,
+            children: [
+              Container(
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: w.scheduled == 0 || w.done == 0
+                      ? null
+                      : perfect
+                      ? color
+                      : color.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(8),
+                  border: w.scheduled == 0 || w.done == 0
+                      ? Border.all(
+                          color: theme.colorScheme.outlineVariant.withValues(
+                            alpha: w.scheduled == 0 ? 0.4 : 1,
                           ),
-                  ),
-                  if (changed)
-                    Positioned(
-                      left: -3,
-                      top: -3,
-                      right: -3,
-                      bottom: -3,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(11),
-                          border: Border.all(
-                            color: theme.colorScheme.onSurface,
-                            width: 1.5,
-                          ),
+                        )
+                      : null,
+                ),
+                child: w.scheduled == 0
+                    ? null
+                    : Text(
+                        '${w.done}',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: perfect
+                              ? onColor
+                              : w.done == 0
+                              ? theme.colorScheme.outline
+                              : null,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                    ),
-                ],
               ),
-            ),
+              if (changed)
+                Positioned(
+                  left: -3,
+                  top: -3,
+                  right: -3,
+                  bottom: -3,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(
+                        color: theme.colorScheme.onSurface,
+                        width: 1.5,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       );
@@ -760,6 +750,109 @@ class _Nothing extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A week's details, shown in a small bubble when you click or tap its
+/// square, and gone after a few seconds or when you click anywhere else.
+/// Unlike a tooltip, nothing opens on hover, even moving on from an open
+/// one. Screen readers hear the details as the square's description.
+class _WeekDetails extends StatefulWidget {
+  final String details;
+  final Widget child;
+  const _WeekDetails({required this.details, required this.child});
+
+  @override
+  State<_WeekDetails> createState() => _WeekDetailsState();
+}
+
+class _WeekDetailsState extends State<_WeekDetails> {
+  final _portal = OverlayPortalController();
+  final _link = LayerLink();
+  Timer? _hide;
+
+  /// Whether the bubble goes above the square, when there's no room below.
+  bool _above = false;
+
+  void _toggle() {
+    if (_portal.isShowing) return _close();
+    final box = context.findRenderObject() as RenderBox;
+    final bottom = box.localToGlobal(box.size.bottomCenter(Offset.zero)).dy;
+    setState(() => _above = bottom > MediaQuery.sizeOf(context).height * 0.6);
+    _portal.show();
+    _hide?.cancel();
+    _hide = Timer(const Duration(seconds: 6), _close);
+  }
+
+  void _close() {
+    _hide?.cancel();
+    if (_portal.isShowing) _portal.hide();
+  }
+
+  @override
+  void dispose() {
+    _hide?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return TapRegion(
+      groupId: this,
+      onTapOutside: (_) => _close(),
+      child: CompositedTransformTarget(
+        link: _link,
+        child: OverlayPortal(
+          controller: _portal,
+          overlayChildBuilder: (context) => Align(
+            alignment: Alignment.topLeft,
+            child: CompositedTransformFollower(
+              link: _link,
+              targetAnchor: _above
+                  ? Alignment.topCenter
+                  : Alignment.bottomCenter,
+              followerAnchor: _above
+                  ? Alignment.bottomCenter
+                  : Alignment.topCenter,
+              offset: Offset(0, _above ? -6 : 6),
+              child: TapRegion(
+                groupId: this,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 320),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.inverseSurface,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      widget.details,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onInverseSurface,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          child: Semantics(
+            button: true,
+            tooltip: widget.details,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _toggle,
+              child: widget.child,
+            ),
+          ),
+        ),
       ),
     );
   }

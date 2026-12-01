@@ -299,11 +299,14 @@ class _TimerPanel extends StatelessWidget {
                   ),
                 ),
                 const Divider(height: 12),
-                row(
-                  "Play a sound when time's up",
-                  Switch(
-                    value: focus.playsSound,
-                    onChanged: (on) => focus.playsSound = on,
+                // One control for screen readers: the label names the switch.
+                MergeSemantics(
+                  child: row(
+                    "Play a sound when time's up",
+                    Switch(
+                      value: focus.playsSound,
+                      onChanged: (on) => focus.playsSound = on,
+                    ),
                   ),
                 ),
                 if (focus.shown == FocusPhase.focus) ...[

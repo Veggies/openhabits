@@ -239,34 +239,50 @@ void main() {
       findsOneWidget,
     );
 
-    // Hovering or tapping a square says how that week went, and what the
-    // version changed from and to.
+    // Clicking or tapping a square says how that week went, and what the
+    // version changed from and to. Screen readers hear it too.
     final week = repo.weekRecord(
       repo.habit(id)!,
       startOfWeek(today, repo.weekStart),
     );
-    final messages = [
-      for (final t in tester.widgetList<Tooltip>(find.byType(Tooltip)))
-        t.message ?? '',
-    ];
-    expect(
-      messages,
-      contains(
+    final details =
         'Read\nThis week: ${week.done} of ${week.scheduled} '
         'day${week.scheduled == 1 ? '' : 's'} so far\n\n'
         'You changed your version on ${fullDate(today)}\n'
-        'From: Read one page\nTo: Read five pages',
-      ),
+        'From: Read one page\nTo: Read five pages';
+    Finder square(String details) => find.byWidgetPredicate(
+      (w) => w is Semantics && w.properties.tooltip == details,
     );
+    expect(square(details), findsOneWidget);
 
     // Clicking a square with the mouse opens its week, as a tap does.
-    final thisWeek = find.byWidgetPredicate(
-      (w) => w is Tooltip && (w.message ?? '').contains('To: Read five pages'),
-    );
-    expect(find.textContaining('To: Read five pages'), findsNothing);
-    await tester.tap(thisWeek, kind: PointerDeviceKind.mouse);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(5, 5));
+    Future<void> click(Offset at) async {
+      await mouse.moveTo(at);
+      await mouse.down(at);
+      await mouse.up();
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    expect(find.text(details), findsNothing);
+    await click(tester.getCenter(square(details)));
+    expect(find.text(details), findsOneWidget);
+
+    // Moving the mouse on to another square doesn't open that one: only a
+    // click does.
+    final lastWeekStart = addDays(startOfWeek(today, repo.weekStart), -7);
+    final lastWeek = repo.weekRecord(repo.habit(id)!, lastWeekStart);
+    final lastWeekDetails =
+        'Read\nWeek of ${shortDate(lastWeekStart)}: '
+        '${lastWeek.done} of ${lastWeek.scheduled} days';
+    await mouse.moveTo(tester.getCenter(square(lastWeekDetails)));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.textContaining('To: Read five pages'), findsOneWidget);
+    expect(find.text(lastWeekDetails), findsNothing);
+    // A click anywhere else closes it.
+    await click(const Offset(5, 5));
+    expect(find.text(details), findsNothing);
+    await mouse.removePointer();
 
     // Switching a habit off in the filter menu hides its row, and the
     // button says how many are showing.
@@ -624,6 +640,19 @@ void main() {
     expect(find.text('40:00'), findsOneWidget);
     await tester.tap(find.byTooltip('Reset'));
     await tester.pump();
+  });
+
+  testWidgets('focus: screen readers hear what the sound switch is for', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pumpApp(tester, const Size(1400, 900));
+    await go(tester, 'Focus');
+    expect(
+      tester.getSemantics(find.byType(Switch)),
+      isSemantics(label: "Play a sound when time's up"),
+    );
+    semantics.dispose();
   });
 
   testWidgets("focus: the hidden Skip button can't be clicked", (tester) async {
