@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/repo.dart';
@@ -435,14 +436,23 @@ class _Section extends StatelessWidget {
             for (final day in days)
               SizedBox(
                 width: _daySlot,
-                child: Text(
-                  day == today ? 'Today' : weekdayShort(day.weekday),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: day == today
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.outline,
-                    fontWeight: day == today ? FontWeight.w700 : null,
+                // With a wider font, "Today" can be wider than its column.
+                // It spills a little to each side, staying centred over
+                // its circle, rather than wrapping onto a second line.
+                child: OverflowBox(
+                  maxWidth: double.infinity,
+                  fit: OverflowBoxFit.deferToChild,
+                  child: Text(
+                    day == today ? 'Today' : weekdayShort(day.weekday),
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: day == today
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.outline,
+                      fontWeight: day == today ? FontWeight.w700 : null,
+                    ),
                   ),
                 ),
               ),

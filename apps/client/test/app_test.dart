@@ -391,6 +391,23 @@ void main() {
     expect(find.byTooltip('A streak of 1 day'), findsOneWidget);
   });
 
+  testWidgets('the Today column header stays on one line', (tester) async {
+    final repo = await pumpApp(tester, const Size(1400, 900));
+    repo.createHabit({
+      'name': 'Read',
+      'weekdays': [1, 2, 3, 4, 5, 6, 7],
+    });
+    await tester.pumpAndSettle();
+    // The header's "Today" is wider than its column here, as it is with
+    // some fonts on Linux and Windows. It should spill a little to the
+    // sides rather than wrap, and stay centred over today's circle.
+    final header = find.text('Today').last;
+    final line = tester.getSize(find.text(weekdayShort(1)).first).height;
+    expect(tester.getSize(header).height, line);
+    final today = find.byKey(ValueKey('today-${repo.habits.single.id}'));
+    expect(tester.getCenter(header).dx, closeTo(tester.getCenter(today).dx, 1));
+  });
+
   testWidgets(
     'on a wide window, rows fill it like the Mac, with no hover text on the plan',
     (tester) async {
