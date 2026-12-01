@@ -160,6 +160,46 @@ void main() {
     });
   }
 
+  testWidgets("a Progress square's details stay inside the window", (
+    tester,
+  ) async {
+    const size = Size(600, 900);
+    final repo = await pumpApp(tester, size);
+    final today = dateOnly(DateTime.now());
+    final id = repo.createHabit({
+      'name': 'A habit with quite a long name, to make a wide bubble',
+      'weekdays': [1, 2, 3, 4, 5, 6, 7],
+    });
+    repo.updateHabit(id, {
+      'createdAt': addDays(today, -40).toUtc().toIso8601String(),
+    });
+    await go(tester, 'Progress');
+    final squares = find.byWidgetPredicate(
+      (w) => w is Semantics && (w.properties.tooltip ?? '').contains('Week'),
+    );
+    expect(squares, findsWidgets);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    for (var i = 0; i < squares.evaluate().length; i++) {
+      final square = squares.at(i);
+      final at = tester.getCenter(square);
+      if (at.dx < 0 || at.dx > size.width) continue; // scrolled out of view
+      final details = tester.widget<Semantics>(square).properties.tooltip!;
+      await mouse.moveTo(at);
+      await mouse.down(at);
+      await mouse.up();
+      await tester.pump();
+      final bubble = tester.getRect(find.text(details));
+      expect(bubble.left, greaterThanOrEqualTo(0));
+      expect(bubble.right, lessThanOrEqualTo(size.width));
+      // Click again to close it.
+      await mouse.down(at);
+      await mouse.up();
+      await tester.pump();
+    }
+    await mouse.removePointer();
+  });
+
   testWidgets('size check-in: grow it, and see it on the Progress tab', (
     tester,
   ) async {

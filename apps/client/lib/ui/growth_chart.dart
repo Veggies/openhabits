@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:core/core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -776,11 +777,41 @@ class _WeekDetailsState extends State<_WeekDetails> {
   /// Whether the bubble goes above the square, when there's no room below.
   bool _above = false;
 
+  /// How far the bubble moves sideways from the square's centre, so it
+  /// stays inside the window near its edges.
+  double _shift = 0;
+
+  static const _maxWidth = 320.0;
+  static const _padding = EdgeInsets.symmetric(horizontal: 10, vertical: 6);
+  static const _margin = 8.0;
+
+  TextStyle? _style(ThemeData theme) => theme.textTheme.bodySmall?.copyWith(
+    color: theme.colorScheme.onInverseSurface,
+  );
+
   void _toggle() {
     if (_portal.isShowing) return _close();
     final box = context.findRenderObject() as RenderBox;
+    final screen = MediaQuery.sizeOf(context);
     final bottom = box.localToGlobal(box.size.bottomCenter(Offset.zero)).dy;
-    setState(() => _above = bottom > MediaQuery.sizeOf(context).height * 0.6);
+    final centre = box.localToGlobal(box.size.center(Offset.zero)).dx;
+    // Measure the bubble, then keep it inside the window.
+    final text = TextPainter(
+      text: TextSpan(text: widget.details, style: _style(Theme.of(context))),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: _maxWidth - _padding.horizontal);
+    final width = text.width + _padding.horizontal;
+    text.dispose();
+    final left = centre - width / 2;
+    final fitted = left.clamp(
+      _margin,
+      math.max(_margin, screen.width - width - _margin),
+    );
+    setState(() {
+      _above = bottom > screen.height * 0.6;
+      _shift = fitted - left;
+    });
     _portal.show();
     _hide?.cancel();
     _hide = Timer(const Duration(seconds: 6), _close);
@@ -818,26 +849,18 @@ class _WeekDetailsState extends State<_WeekDetails> {
               followerAnchor: _above
                   ? Alignment.bottomCenter
                   : Alignment.topCenter,
-              offset: Offset(0, _above ? -6 : 6),
+              offset: Offset(_shift, _above ? -6 : 6),
               child: TapRegion(
                 groupId: this,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 320),
+                  constraints: const BoxConstraints(maxWidth: _maxWidth),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
+                    padding: _padding,
                     decoration: BoxDecoration(
                       color: scheme.inverseSurface,
                       borderRadius: BorderRadius.circular(6),
                     ),
-                    child: Text(
-                      widget.details,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onInverseSurface,
-                      ),
-                    ),
+                    child: Text(widget.details, style: _style(theme)),
                   ),
                 ),
               ),
