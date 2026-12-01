@@ -102,7 +102,12 @@ class Reminders extends ChangeNotifier {
 
   Future<void> refresh() async {
     if (!_ready) return;
-    await _plugin.cancelAllPendingNotifications();
+    // Clear what was scheduled before, one at a time: Windows can't cancel
+    // them all in one call, and cancelAll() would also take away a reminder
+    // that's already showing.
+    for (final pending in await _plugin.pendingNotificationRequests()) {
+      await _plugin.cancel(id: pending.id);
+    }
     if (!habitTimes && !checkIn) return;
 
     final now = DateTime.now();
