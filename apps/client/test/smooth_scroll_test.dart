@@ -56,6 +56,30 @@ void main() {
     expect(offset(tester), 300);
   });
 
+  testWidgets('a notch that arrives with others still adds up', (tester) async {
+    await tester.pumpWidget(list());
+    tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position
+        .jumpTo(1000);
+    await tester.pump();
+    // Three notches delivered together (down, down, up) head for 1100,
+    // then 1200, then 1100 again. The first glide ending mustn't forget
+    // where the third is going, or the next notch would start from
+    // wherever the list has got to.
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    final at = tester.getCenter(find.byType(Scrollable));
+    await tester.sendEventToBinding(pointer.hover(at));
+    for (final dy in [100.0, 100.0, -100.0]) {
+      tester.binding.handlePointerEvent(pointer.scroll(Offset(0, dy)));
+    }
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await wheel(tester, 100);
+    await tester.pumpAndSettle();
+    expect(offset(tester), 1200);
+  });
+
   testWidgets('a glide stops at the end of the list', (tester) async {
     await tester.pumpWidget(list());
     await wheel(tester, -100);

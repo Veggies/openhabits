@@ -41,6 +41,9 @@ class _GlidingScrollPosition extends ScrollPositionWithSingleContext {
   /// there rather than from wherever the list has got to so far.
   double? _target;
 
+  /// The glide heading for [_target].
+  _WheelGlide? _glide;
+
   @override
   void pointerScroll(double delta) {
     final reduceMotion =
@@ -64,9 +67,15 @@ class _GlidingScrollPosition extends ScrollPositionWithSingleContext {
       curve: Curves.easeOutCubic,
       vsync: context.vsync,
     );
+    _glide = glide;
     beginActivity(glide);
+    // Only the latest glide clears the target. One that a newer notch has
+    // replaced finishes later, and mustn't forget where that one's going.
     glide.done.whenComplete(() {
-      if (_target == to) _target = null;
+      if (identical(_glide, glide)) {
+        _glide = null;
+        _target = null;
+      }
     });
     updateUserScrollDirection(
       delta > 0 ? ScrollDirection.reverse : ScrollDirection.forward,
