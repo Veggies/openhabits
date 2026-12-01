@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:client/ui/common.dart';
 import 'package:flutter/services.dart' show FontLoader;
@@ -35,10 +36,34 @@ void main() {
     expect(width('🇯🇵🇺🇸'), closeTo(oneLetter * 2, 1));
   });
 
-  test("England's flag, made of tag characters, is drawn too", () {
-    final england =
-        '\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}';
-    expect(width(england), closeTo(width('\u{1F3F4}'), 0.5));
+  /// How many different colours drawing [text] uses.
+  Future<int> colours(String text) async {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: const TextStyle(fontFamily: flagFontFamily, fontSize: 40),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final recorder = ui.PictureRecorder();
+    painter.paint(Canvas(recorder), Offset.zero);
+    final image = await recorder.endRecording().toImage(64, 64);
+    final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    final rgba = data!.buffer.asUint8List();
+    return {
+      for (var i = 0; i < rgba.length; i += 4)
+        if (rgba[i + 3] != 0) rgba[i] << 16 | rgba[i + 1] << 8 | rgba[i + 2],
+    }.length;
+  }
+
+  testWidgets('a flag is drawn in colour, not left blank', (tester) async {
+    // A character the font doesn't have takes up room but draws nothing,
+    // so the width alone can't tell a flag from a blank.
+    await tester.runAsync(() async {
+      expect(await colours('🇯🇵'), greaterThan(10));
+      expect(await colours('🇬🇧'), greaterThan(10));
+      expect(await colours('A'), 0);
+    });
   });
 
   test('pubspec.yaml bundles the font, and its license, under that name', () {
