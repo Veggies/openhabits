@@ -117,6 +117,13 @@ public final class LocalStore {
         return true
     }
 
+    /// Has the screens (and reminders) work everything out again though
+    /// no data changed, such as when a new day starts.
+    public func refreshViews() {
+        revision += 1
+        onChange?()
+    }
+
     private static func key(_ t: String, _ r: String, _ f: String) -> String { "\(t)\u{1}\(r)\u{1}\(f)" }
 
     static func randomId(bytes: Int) -> String {

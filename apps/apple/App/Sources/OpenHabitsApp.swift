@@ -177,9 +177,13 @@ final class AppModel {
         reminders = Reminders(repo: repo)
         store.onChange = { [weak reminders] in reminders?.refreshSoon() }
         // Picks up changes an `openhabits` command made to the database, so
-        // they show here and sync.
-        Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak store] _ in
-            MainActor.assumeIsolated { _ = store?.reloadIfChangedElsewhere() }
+        // they show here and sync, and moves "Today" on when a new day
+        // starts.
+        Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak store, weak repo] _ in
+            MainActor.assumeIsolated {
+                _ = store?.reloadIfChangedElsewhere()
+                repo?.checkNewDay()
+            }
         }
         reminders.refreshSoon()
         #if DEBUG

@@ -87,6 +87,10 @@ class LocalStore extends ChangeNotifier implements FieldStore {
     return true;
   }
 
+  /// Has the screens (and reminders) work everything out again though no
+  /// data changed, such as when a new day starts.
+  void refreshViews() => notifyListeners();
+
   factory LocalStore.open(String path, {bool separateDevice = false}) =>
       LocalStore(sqlite3.open(path), separateDevice: separateDevice);
 
