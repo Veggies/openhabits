@@ -34,9 +34,25 @@ public final class Repo {
     public init(store: LocalStore, clock: @escaping () -> Date = Date.init) {
         self.store = store
         self.clock = clock
+        seenDay = Days.key(clock())
     }
 
     public var today: Date { Days.start(clock()) }
+
+    private var seenDay: String
+
+    /// If the date has changed since this last looked, has the screens move
+    /// on to the new day, since nothing else would tell them. Returns
+    /// whether it had. The app calls this every few seconds and whenever it
+    /// comes back to the front. Matches `checkNewDay` in repo.dart.
+    @discardableResult
+    public func checkNewDay() -> Bool {
+        let day = Days.key(clock())
+        guard day != seenDay else { return false }
+        seenDay = day
+        store.refreshViews()
+        return true
+    }
 
     // Results worked out from the data are kept until it changes (or the
     // day does), since screens ask for the same streaks again and again.

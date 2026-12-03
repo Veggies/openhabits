@@ -63,7 +63,7 @@ class App extends StatefulWidget {
   State<App> createState() => _AppState();
 }
 
-class _AppState extends State<App> {
+class _AppState extends State<App> with WidgetsBindingObserver {
   late final nav = AppNav(widget.repo.store);
   late final celebrations = Celebrations(widget.repo.store);
 
@@ -71,10 +71,25 @@ class _AppState extends State<App> {
   /// on Windows.
   Color? systemColor;
 
+  /// Looks for a new day starting, so "Today" moves on by itself.
+  late final Timer _dayWatch;
+
   @override
   void initState() {
     super.initState();
     _loadSystemColor();
+    WidgetsBinding.instance.addObserver(this);
+    _dayWatch = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => widget.repo.checkNewDay(),
+    );
+  }
+
+  // Coming back to the app, perhaps the next morning: show the new day
+  // straight away.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) widget.repo.checkNewDay();
   }
 
   Future<void> _loadSystemColor() async {
@@ -91,6 +106,8 @@ class _AppState extends State<App> {
 
   @override
   void dispose() {
+    _dayWatch.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     nav.dispose();
     celebrations.dispose();
     super.dispose();

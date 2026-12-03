@@ -34,7 +34,9 @@ struct RootView: View {
         }
         // A new day may have started while the app was away.
         .onChange(of: phase) { _, now in
-            if now == .active { app.reminders.refreshSoon() }
+            guard now == .active else { return }
+            // Showing it moves the screens on too; reminders follow.
+            if !app.repo.checkNewDay() { app.reminders.refreshSoon() }
         }
     }
 }

@@ -413,6 +413,55 @@ void main() {
     expect(tester.getCenter(header).dx, closeTo(tester.getCenter(today).dx, 1));
   });
 
+  group('when a new day starts while the app is open', () {
+    // Just before midnight on a Wednesday.
+    late DateTime now;
+    Future<void> open(WidgetTester tester) async {
+      now = DateTime(2026, 11, 18, 23, 59, 55);
+      final repo = await pumpApp(
+        tester,
+        const Size(1400, 900),
+        clock: () => now,
+      );
+      repo.createHabit({
+        'name': 'Read',
+        'weekdays': [1, 2, 3, 4, 5, 6, 7],
+      });
+      await tester.pumpAndSettle();
+      expect(find.text(weekdayShort(DateTime.thursday)), findsOneWidget);
+      expect(find.text(weekdayShort(DateTime.wednesday)), findsNothing);
+    }
+
+    void expectThursday() {
+      // "Today" has moved on to Thursday, and Wednesday is named again.
+      expect(find.text(weekdayShort(DateTime.thursday)), findsNothing);
+      expect(find.text(weekdayShort(DateTime.wednesday)), findsOneWidget);
+    }
+
+    testWidgets('the screen moves on to it by itself', (tester) async {
+      await open(tester);
+      now = DateTime(2026, 11, 19, 0, 0, 5);
+      await tester.pump(const Duration(seconds: 10));
+      expectThursday();
+    });
+
+    testWidgets('coming back to the app shows it straight away', (
+      tester,
+    ) async {
+      await open(tester);
+      void become(AppLifecycleState state) =>
+          tester.binding.handleAppLifecycleStateChanged(state);
+      become(AppLifecycleState.inactive);
+      become(AppLifecycleState.hidden);
+      now = DateTime(2026, 11, 19, 7);
+      become(AppLifecycleState.inactive);
+      become(AppLifecycleState.resumed);
+      // Sooner than the regular check would notice.
+      await tester.pump(const Duration(milliseconds: 100));
+      expectThursday();
+    });
+  });
+
   testWidgets(
     'on a wide window, rows fill it like the Mac, with no hover text on the plan',
     (tester) async {
