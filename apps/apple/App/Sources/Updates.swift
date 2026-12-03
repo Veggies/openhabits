@@ -31,6 +31,10 @@ final class AppUpdates: NSObject {
     /// dismissed.
     var offered: String? { available == dismissed ? nil : available }
 
+    /// True once an automatic download has finished: the update installs
+    /// when you quit, or right away with "Restart Now".
+    private(set) var ready = false
+
     /// This copy's version, e.g. "0.4.0".
     let currentVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
 
@@ -41,6 +45,8 @@ final class AppUpdates: NSObject {
 
     @ObservationIgnored private var controller: SPUStandardUpdaterController!
     private var updater: SPUUpdater { controller.updater }
+    /// Installs a downloaded update and reopens the app, once [ready].
+    @ObservationIgnored private var installNow: (() -> Void)?
 
     /// Looks for a new version once a day. On unless you turn it off.
     var checks = true {
@@ -56,14 +62,17 @@ final class AppUpdates: NSObject {
     override init() {
         super.init()
         controller = SPUStandardUpdaterController(
-            startingUpdater: true, updaterDelegate: nil, userDriverDelegate: self)
+            startingUpdater: true, updaterDelegate: self, userDriverDelegate: self)
         checks = updater.automaticallyChecksForUpdates
         installsAutomatically = updater.automaticallyDownloadsUpdates
     }
 
-    /// Opens Sparkle's window for the update in the bar, which downloads
-    /// and installs it, then reopens the app.
-    func install() { controller.checkForUpdates(nil) }
+    /// Installs a downloaded update and reopens the app. Otherwise opens
+    /// Sparkle's window for the update in the bar, which downloads and
+    /// installs it, then reopens the app.
+    func install() {
+        if let installNow { installNow() } else { controller.checkForUpdates(nil) }
+    }
 
     /// Looks now, and says so if you're up to date.
     func checkNow() { controller.checkForUpdates(nil) }
@@ -93,8 +102,26 @@ extension AppUpdates: @preconcurrency SPUStandardUserDriverDelegate {
         if !handleShowingUpdate { available = update.displayVersionString }
     }
 
-    // Installed, skipped or put off in Sparkle's window: the bar's job is done.
-    func standardUserDriverWillFinishUpdateSession() { available = nil }
+    // Installed, skipped or put off in Sparkle's window: the bar's job is
+    // done, unless a downloaded update is waiting for you to quit.
+    func standardUserDriverWillFinishUpdateSession() {
+        if !ready { available = nil }
+    }
+}
+
+// With automatic installs on, Sparkle downloads the update quietly and
+// installs it when you quit. Taking it over here lets the bar say it's ready
+// and offer "Restart Now", instead of Sparkle asking in a window.
+extension AppUpdates: @preconcurrency SPUUpdaterDelegate {
+    func updater(
+        _ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem,
+        immediateInstallationBlock immediateInstallHandler: @escaping () -> Void
+    ) -> Bool {
+        available = item.displayVersionString
+        installNow = immediateInstallHandler
+        ready = true
+        return true
+    }
 }
 #endif
 
@@ -110,11 +137,13 @@ struct UpdateBar: View {
                     Image(systemName: "arrow.down.circle.fill")
                         .font(.title3)
                         .foregroundStyle(.tint)
-                    Text("OpenHabits \(version) is out. Update whenever you're ready.")
+                    Text(updates.ready
+                         ? "OpenHabits \(version) is ready. It'll install the next time you quit OpenHabits."
+                         : "OpenHabits \(version) is out. Update whenever you're ready.")
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
                     Button("Not Now") { updates.dismiss() }
-                    Button("Update") { updates.install() }
+                    Button(updates.ready ? "Restart Now" : "Update") { updates.install() }
                         .buttonStyle(.glassProminent)
                 }
                 .padding(.leading, 16)
