@@ -28,6 +28,14 @@ fvm flutter build windows        # release builds: windows, linux
 
 The first launch walks through connecting to your server and building a first habit.
 
+### Updates
+
+Copies people download look for a new version once a day and show a bar at the bottom of the window. In Settings, under Updates, you can turn the check off, or have updates install by themselves.
+
+- **Windows and Linux** (`apps/client/lib/data/updater.dart`) read [the releases list](https://api.github.com/repos/Veggies/openhabits/releases) and download this computer's file, checked against the SHA-256 that GitHub lists for it. On Windows the new installer runs quietly over the old one (`/RELAUNCH=1` opens the app again afterwards). On Linux the new files are swapped into the app's folder. A copy that can't do either, like the Windows zip, opens the release page instead. Only release builds look, because the Desktop workflow gives them their version with `--dart-define=OPENHABITS_VERSION=v…`, so `fvm flutter run` never does.
+- **Mac, from GitHub or Homebrew** uses [Sparkle](https://sparkle-project.org). It's added by `apps/apple/project-direct.yml`, which `tool/release_mac.sh` builds with, and reads `deploy/macos/appcast.xml`, which that script writes. Each zip is signed with an EdDSA key kept in the keychain of the Mac that makes releases. To try it, run `xcodegen --spec project-direct.yml` instead of `xcodegen`.
+- **iPhone, iPad and the Mac App Store** are updated by the App Store, so their builds (from plain `project.yml`) don't include any of this.
+
 ## How sync works
 
 Every edit is a field-level `Change` (table, row, field, value, timestamp). The

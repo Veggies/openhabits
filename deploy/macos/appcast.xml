@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Where copies of the Mac app from GitHub or Homebrew look for a new
+     version (Sparkle's "appcast"). tool/release_mac.sh rewrites it for each
+     release; commit it once the zip is attached to the release. Until the
+     first release with Sparkle, it lists nothing. -->
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>OpenHabits</title>
+  </channel>
+</rss>

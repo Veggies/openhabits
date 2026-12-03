@@ -8,6 +8,7 @@ import '../data/local_store.dart';
 import '../data/reminders.dart';
 import '../data/repo.dart';
 import '../data/sync_engine.dart';
+import '../data/updater.dart';
 import 'celebrations.dart';
 import 'smooth_scroll.dart';
 
@@ -27,6 +28,10 @@ class AppScope extends InheritedWidget {
   /// Null where reminders can't be scheduled (and in tests).
   final Reminders? reminders;
 
+  /// Null where this copy can't update itself: builds without a version,
+  /// like `flutter run` and tests.
+  final Updater? updater;
+
   const AppScope({
     super.key,
     required this.repo,
@@ -35,6 +40,7 @@ class AppScope extends InheritedWidget {
     required this.nav,
     required this.celebrations,
     this.reminders,
+    this.updater,
     required super.child,
   });
 

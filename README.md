@@ -68,9 +68,9 @@ Then open `http://<your-server>:8080` in a browser and create your account. The 
 
 | | |
 |---|---|
-| **Windows** | Download `OpenHabits-…-windows-x64-setup.exe` from [Releases](https://github.com/Veggies/openhabits/releases) and open it. It installs just for you, so you won't need admin rights, and it adds OpenHabits to the Start Menu. To update, run the newer installer the same way. If Windows warns about an unknown publisher, choose *More info → Run anyway*. If you'd rather not install anything, the Windows zip has the same app: unzip it and open `openhabits.exe`. |
-| **Linux** | Download the Linux archive from [Releases](https://github.com/Veggies/openhabits/releases), unpack it, and open `openhabits`. |
-| **Mac** | Install with [Homebrew](https://brew.sh): `brew install --cask veggies/openhabits/openhabits`. Or download the Mac zip from [Releases](https://github.com/Veggies/openhabits/releases), unzip it, and move OpenHabits to Applications. |
+| **Windows** | Download `OpenHabits-…-windows-x64-setup.exe` from [Releases](https://github.com/Veggies/openhabits/releases) and open it. It installs just for you, so you won't need admin rights, and it adds OpenHabits to the Start Menu. It tells you when there's a new version, and can install it for you. If Windows warns about an unknown publisher, choose *More info → Run anyway*. If you'd rather not install anything, the Windows zip has the same app: unzip it and open `openhabits.exe`. |
+| **Linux** | Download the Linux archive from [Releases](https://github.com/Veggies/openhabits/releases), unpack it, and open `openhabits`. It tells you when there's a new version and, if you unpacked it in a folder you own, can install it for you. |
+| **Mac** | Install with [Homebrew](https://brew.sh): `brew install --cask veggies/openhabits/openhabits`. Or download the Mac zip from [Releases](https://github.com/Veggies/openhabits/releases), unzip it, and move OpenHabits to Applications. Either way, it tells you when there's a new version and can install it for you. |
 | **iPhone and iPad** | Coming soon to the App Store. |
 
 ### 3. Connect

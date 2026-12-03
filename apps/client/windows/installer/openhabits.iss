@@ -73,8 +73,18 @@ Name: "{autodesktop}\OpenHabits"; Filename: "{app}\openhabits.exe"; Tasks: deskt
 
 [Run]
 Filename: "{app}\openhabits.exe"; Description: "Open OpenHabits now"; Flags: nowait postinstall skipifsilent
+; After an update you started from the app's "Update" button, which runs
+; this installer quietly with /RELAUNCH=1 (lib/data/updater.dart).
+Filename: "{app}\openhabits.exe"; Flags: nowait; Check: Relaunching
 
 [Code]
+// True when the app's updater asked for the new version to open once it's
+// installed. A quiet install skips the "Open OpenHabits now" box above.
+function Relaunching: Boolean;
+begin
+  Result := ExpandConstant('{param:relaunch|0}') = '1';
+end;
+
 // The uninstaller doesn't close the app the way an update does, so without
 // this, uninstalling while it's open leaves its files behind. It closes only
 // the copy installed here, matched by its exact path, not one run from the zip.

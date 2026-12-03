@@ -36,4 +36,18 @@ void main() {
       contains('AppUserModelToastActivatorCLSID: "{#ToastGuid}"'),
     );
   });
+
+  test('the installer opens the app again after an update from the app', () {
+    final relaunch = script
+        .split('\n')
+        .firstWhere((line) => line.contains('Check: Relaunching'));
+    expect(relaunch, contains(r'Filename: "{app}\openhabits.exe"'));
+    expect(relaunch, isNot(contains('skipifsilent')));
+    expect(script, contains("ExpandConstant('{param:relaunch|0}') = '1'"));
+    // The updater asks for it the same way.
+    expect(
+      File('lib/data/updater.dart').readAsStringSync(),
+      contains("'/RELAUNCH=1'"),
+    );
+  });
 }

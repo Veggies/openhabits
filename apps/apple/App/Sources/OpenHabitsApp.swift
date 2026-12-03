@@ -18,11 +18,15 @@ enum Launcher {
 
 struct OpenHabitsApp: App {
     @State private var app = AppModel()
+    /// Started with the app, so the daily check for a new version runs
+    /// even before a window opens.
+    @State private var updates = AppUpdates()
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(app)
+                .environment(updates)
                 .tint(app.accentName == "system" ? nil : app.accent)
                 .onOpenURL { app.open($0) }
         }
@@ -33,6 +37,11 @@ struct OpenHabitsApp: App {
                 Button("New Habit") { app.newHabitRequested = true }
                     .keyboardShortcut("n")
             }
+            #if canImport(Sparkle)
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") { updates.checkNow() }
+            }
+            #endif
         }
         #endif
 
@@ -50,6 +59,7 @@ struct OpenHabitsApp: App {
             NavigationStack { SettingsView() }
                 .frame(width: 560, height: 680)
                 .environment(app)
+                .environment(updates)
                 .tint(app.accentName == "system" ? nil : app.accent)
         }
         #endif
