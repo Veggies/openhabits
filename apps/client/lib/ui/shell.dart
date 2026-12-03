@@ -52,17 +52,16 @@ class _ShellState extends State<Shell> {
       builder: (context, _) {
         final index = AppTab.values.indexOf(nav.tab);
         final pages = IndexedStack(index: index, children: _pages);
-        // A new version floats in at the bottom, over whichever page.
-        final body = scope.updater == null
+        // A new version shows in a bar at the bottom, under whichever page.
+        // It's below the page rather than on top of it, so the end of a
+        // page is never stuck behind it.
+        final updater = scope.updater;
+        final body = updater == null
             ? pages
-            : Stack(
-                fit: StackFit.expand,
+            : Column(
                 children: [
-                  pages,
-                  Align(
-                    alignment: Alignment.bottomCenter,
-                    child: UpdateBar(updater: scope.updater!),
-                  ),
+                  Expanded(child: pages),
+                  UpdateBar(updater: updater),
                 ],
               );
 

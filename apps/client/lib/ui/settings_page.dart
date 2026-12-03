@@ -605,12 +605,12 @@ class _UpdatesCardState extends State<_UpdatesCard> {
   Future<void> _checkNow() async {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _checking = true);
-    String message;
+    // When there's a new version, the bar at the bottom says so; a message
+    // as well would only cover it.
+    String? message;
     try {
       final release = await widget.updater.check(now: true);
-      message = release == null
-          ? "You're up to date."
-          : 'OpenHabits ${release.version} is out. You can update from the bar at the bottom.';
+      if (release == null) message = "You're up to date.";
     } catch (_) {
       message = "Couldn't reach GitHub to check. Check your internet connection and try again.";
     }
@@ -619,7 +619,9 @@ class _UpdatesCardState extends State<_UpdatesCard> {
     // "Check now" means you want to hear about it, even if you said
     // "Not now" to this version before.
     widget.updater.undismiss();
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    if (message != null) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   @override

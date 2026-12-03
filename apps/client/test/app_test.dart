@@ -1,16 +1,23 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:core/core.dart';
 import 'package:client/data/focus_controller.dart';
 import 'package:client/data/local_store.dart';
 import 'package:client/data/repo.dart';
 import 'package:client/data/sync_engine.dart';
+import 'package:client/data/updater.dart';
 import 'package:client/main.dart';
 import 'package:client/ui/common.dart';
 import 'package:client/ui/habit_editor.dart';
+import 'package:client/ui/update_bar.dart';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<Repo> pumpApp(
@@ -18,6 +25,7 @@ Future<Repo> pumpApp(
   Size size, {
   bool onboarded = true,
   DateTime Function()? clock,
+  Updater Function(LocalStore store)? updater,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -30,6 +38,7 @@ Future<Repo> pumpApp(
       repo: repo,
       sync: SyncEngine(store),
       focus: FocusController(repo, clock: tester.binding.clock.now),
+      updater: updater?.call(store),
     ),
   );
   return repo;
@@ -1240,5 +1249,64 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('😀'), findsOneWidget);
+  });
+
+  testWidgets('the end of a page never hides behind the update bar', (
+    tester,
+  ) async {
+    final temp = Directory.systemTemp.createTempSync('bar_test');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    late Updater updater;
+    await pumpApp(
+      tester,
+      const Size(1100, 700),
+      updater: (store) => updater = Updater(
+        store,
+        current: const Version(0, 4, 0),
+        suffix: '-windows-x64-setup.exe',
+        app: temp,
+        downloads: temp,
+        method: InstallMethod.manual,
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode([
+              {
+                'tag_name': 'v0.5.0',
+                'html_url':
+                    'https://github.com/Veggies/openhabits/releases/tag/v0.5.0',
+                'assets': [
+                  {
+                    'name': 'OpenHabits-v0.5.0-windows-x64-setup.exe',
+                    'digest': 'sha256:${'a' * 64}',
+                    'browser_download_url': 'https://github.com/Veggies/openhabits/releases/download/v0.5.0/OpenHabits-v0.5.0-windows-x64-setup.exe',
+                  },
+                ],
+              },
+            ]),
+            200,
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(updater.check);
+    await tester.pumpAndSettle();
+    await go(tester, 'Settings');
+    final checkNow = find.text('Check now');
+    await tester.scrollUntilVisible(
+      checkNow,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -2000));
+    await tester.pumpAndSettle();
+
+    final bar = find.text('Not now');
+    expect(bar, findsOneWidget);
+    expect(
+      tester
+          .getRect(find.ancestor(of: checkNow, matching: find.byType(ListTile)))
+          .bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(UpdateBar)).top),
+    );
   });
 }

@@ -17,21 +17,26 @@ class UpdateBar extends StatelessWidget {
     builder: (context, _) {
       final release = updater.release;
       final shown = updater.showsBar && release != null;
-      return AnimatedSwitcher(
+      // The page above grows and shrinks smoothly as the bar comes and goes.
+      return AnimatedSize(
         duration: const Duration(milliseconds: 250),
-        transitionBuilder: (child, animation) => FadeTransition(
-          opacity: animation,
-          child: SlideTransition(
-            position: Tween(
-              begin: const Offset(0, 0.4),
-              end: Offset.zero,
-            ).animate(animation),
-            child: child,
+        curve: Curves.easeOut,
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 250),
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween(
+                begin: const Offset(0, 0.4),
+                end: Offset.zero,
+              ).animate(animation),
+              child: child,
+            ),
           ),
+          child: shown
+              ? _Bar(updater: updater, release: release)
+              : const SizedBox.shrink(),
         ),
-        child: shown
-            ? _Bar(updater: updater, release: release)
-            : const SizedBox.shrink(),
       );
     },
   );
@@ -90,7 +95,7 @@ class _Bar extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 600),
+        constraints: const BoxConstraints(maxWidth: 680),
         child: Material(
           elevation: 6,
           color: theme.colorScheme.surfaceContainerHigh,
