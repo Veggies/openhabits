@@ -4,8 +4,8 @@
 # For a new version, run tool/release_mac.sh --upload and update version
 # and sha256 here and in the tap.
 cask "openhabits" do
-  version "0.3.0"
-  sha256 "5e88ba30d924601b36a33e74b9223bd982c109502432a7cb87b6129443b9a573"
+  version "0.4.0"
+  sha256 "b002b72fb9fd5306f9b7edc5440f1bb0ed1f44c46a015bf75fe37f7752fa98ff"
 
   url "https://github.com/Veggies/openhabits/releases/download/v#{version}/OpenHabits-#{version}-macOS.zip"
   name "OpenHabits"
