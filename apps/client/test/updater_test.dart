@@ -70,6 +70,7 @@ void main() {
       expect(v('1.0.0-beta') > v('1.0.0-alpha.5'), isTrue);
       expect(v('1.0.0-beta.1') > v('1.0.0-beta'), isTrue);
       expect(v('1.0.0-rc') > v('1.0.0-2'), isTrue, reason: 'numbers first');
+      expect(v('1.0.0-0x2') > v('1.0.0-10'), isTrue, reason: '0x2 is a word');
       expect(
         newest([release('v0.5.0-beta.10')], from: v('0.5.0-beta.2')),
         '0.5.0-beta.10',
@@ -309,6 +310,65 @@ void main() {
         );
       },
     );
+
+    test('each Linux update unpacks on its own, in a private folder', () async {
+      // A small download for each version, with just the app in it.
+      List<int> tarball(String text) {
+        final from = Directory('${temp.path}/pack-$text')..createSync();
+        File('${from.path}/openhabits').writeAsStringSync(text);
+        final out = '${temp.path}/$text.tar.gz';
+        final made = Process.runSync('tar', [
+          '-czf',
+          out,
+          '-C',
+          from.path,
+          'openhabits',
+        ]);
+        expect(made.exitCode, 0, reason: '${made.stderr}');
+        return File(out).readAsBytesSync();
+      }
+
+      final u = updater(method: InstallMethod.linuxFolder);
+      File('${u.app.path}/openhabits').writeAsStringSync('0.4.0');
+      String unpacked(String version) =>
+          File('${u.app.path}/.openhabits-update-$version/openhabits')
+              .readAsStringSync();
+
+      download = tarball('0.5.0');
+      releases = [
+        release('v0.5.0', assets: [installerFor('v0.5.0', download)]),
+      ];
+      await u.check();
+      expect(await u.download(), isTrue);
+      expect(unpacked('0.5.0'), '0.5.0');
+      if (!Platform.isWindows) {
+        expect(
+          (await u.downloads.stat()).mode & 0x3f,
+          0,
+          reason: 'only you can get into the downloads folder',
+        );
+      }
+
+      download = tarball('0.6.0');
+      releases = [
+        release('v0.6.0', assets: [installerFor('v0.6.0', download)]),
+      ];
+      await u.check();
+      expect(await u.download(), isTrue);
+      expect(unpacked('0.5.0'), '0.5.0', reason: "0.6.0 didn't touch it");
+      expect(unpacked('0.6.0'), '0.6.0');
+
+      await u.install(reopen: false);
+      expect(File('${u.app.path}/openhabits').readAsStringSync(), '0.6.0');
+      u
+        ..start()
+        ..dispose();
+      expect(
+        u.app.listSync().map((e) => e.path.split(Platform.pathSeparator).last),
+        ['openhabits'],
+        reason: 'the 0.5.0 leftovers are cleared away',
+      );
+    });
 
     test('a download that stalls gives up, so you can try again', () async {
       final before = Updater.stallTimeout;

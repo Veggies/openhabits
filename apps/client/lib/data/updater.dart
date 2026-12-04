@@ -28,6 +28,8 @@ class Version implements Comparable<Version> {
 
   const Version(this.major, this.minor, this.patch, [this.pre]);
 
+  static final _digits = RegExp(r'^[0-9]+$');
+
   static final _pattern = RegExp(
     r'^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$',
   );
@@ -56,7 +58,10 @@ class Version implements Comparable<Version> {
     // after beta.2.
     final mine = pre!.split('.'), theirs = other.pre!.split('.');
     for (var i = 0; i < mine.length && i < theirs.length; i++) {
-      final a = int.tryParse(mine[i]), b = int.tryParse(theirs[i]);
+      // Only plain digits count as a number; "0x2" is a word.
+      int? number(String part) =>
+          _digits.hasMatch(part) ? int.parse(part) : null;
+      final a = number(mine[i]), b = number(theirs[i]);
       final order = switch ((a, b)) {
         (final a?, final b?) => a.compareTo(b),
         (_?, null) => -1,
@@ -344,6 +349,7 @@ class Updater extends ChangeNotifier {
       if (found?.version != release?.version) {
         release = found;
         _downloaded = null;
+        _unpacked = null;
         stage = found == null ? UpdateStage.none : UpdateStage.available;
         notifyListeners();
         _removeOtherDownloads(found);
@@ -390,7 +396,7 @@ class Updater extends ChangeNotifier {
     // Whether a newer version turned up while this one was downloading.
     bool replaced() => this.release != release;
     try {
-      await downloads.create(recursive: true);
+      await _prepareDownloads();
       final file = File(
         '${downloads.path}${Platform.pathSeparator}${release.fileName}',
       );
@@ -407,9 +413,12 @@ class Updater extends ChangeNotifier {
         }
       }
       if (replaced()) return false;
-      if (method == InstallMethod.linuxFolder) await _unpack(file);
+      if (method == InstallMethod.linuxFolder) {
+        await _unpack(file, release.version);
+      }
       if (replaced()) return false;
       _downloaded = file;
+      _unpacked = _unpackedFor(release.version);
       stage = UpdateStage.ready;
       notifyListeners();
       return true;
@@ -468,12 +477,33 @@ class Updater extends ChangeNotifier {
     return digest.toString() == expected;
   }
 
-  /// The Linux download, unpacked next to the app so the swap is just a few
-  /// renames.
-  Directory get _unpacked => Directory('${app.path}/.openhabits-update');
+  /// Makes the downloads folder, and on Linux makes sure only you can get
+  /// into it, so nobody else on the computer can swap a download after it's
+  /// been checked.
+  Future<void> _prepareDownloads() async {
+    await downloads.create(recursive: true);
+    if (Platform.isWindows) return;
+    await Process.run('chmod', ['700', downloads.path]);
+    if ((await downloads.stat()).mode & 0x3f != 0) {
+      throw const _UpdateFailed(
+        "The update couldn't be downloaded safely, because other people on "
+        'this computer can get into the folder it goes in. You can download '
+        'it from GitHub instead.',
+      );
+    }
+  }
 
-  Future<void> _unpack(File archive) async {
-    final into = _unpacked;
+  /// Where the Linux download for [version] is unpacked: next to the app,
+  /// so the swap is just a few renames. Each version gets its own folder,
+  /// so an older one still unpacking can't mix its files in.
+  Directory _unpackedFor(Version version) =>
+      Directory('${app.path}/$_updatePrefix$version');
+
+  /// The unpacked folder that goes with [_downloaded].
+  Directory? _unpacked;
+
+  Future<void> _unpack(File archive, Version version) async {
+    final into = _unpackedFor(version);
     if (await into.exists()) await into.delete(recursive: true);
     await into.create();
     final result = await Process.run('tar', [
@@ -542,7 +572,7 @@ class Updater extends ChangeNotifier {
           if (reopen) '/RELAUNCH=1',
         ], mode: ProcessStartMode.detached);
       case InstallMethod.linuxFolder:
-        swapIn(_unpacked, app);
+        swapIn(_unpacked!, app);
         await file.delete();
         if (reopen) {
           await Process.start(
@@ -576,9 +606,17 @@ class Updater extends ChangeNotifier {
   }
 
   /// Leftovers from an earlier update, if a swap was cut short. A file that
-  /// was moved aside but never replaced is put back.
+  /// was moved aside but never replaced is put back, and unpacked updates
+  /// that were never put in are deleted (they're unpacked again if needed).
   void _cleanUp() {
-    for (final name in _oldNames()) {
+    for (final name in _leftovers(_updatePrefix)) {
+      try {
+        _remove('${app.path}/$name');
+      } on FileSystemException {
+        // Tried again next time.
+      }
+    }
+    for (final name in _leftovers(_oldPrefix)) {
       final old = '${app.path}/$name';
       final target = '${app.path}/${name.substring(_oldPrefix.length)}';
       try {
@@ -594,11 +632,12 @@ class Updater extends ChangeNotifier {
     }
   }
 
-  Iterable<String> _oldNames() sync* {
+  /// The names in the app's folder that start with [prefix].
+  Iterable<String> _leftovers(String prefix) sync* {
     try {
       for (final entry in app.listSync()) {
         final name = entry.path.split(Platform.pathSeparator).last;
-        if (name.startsWith(_oldPrefix)) yield name;
+        if (name.startsWith(prefix)) yield name;
       }
     } on FileSystemException {
       // Can't look in the folder: nothing to tidy.
@@ -657,6 +696,9 @@ void swapIn(
 
 /// The start of the name a file is given while it's being replaced.
 const _oldPrefix = '.openhabits-old-';
+
+/// The start of the name of a folder a Linux update is unpacked in.
+const _updatePrefix = '.openhabits-update-';
 
 void _rename(String from, String to) {
   if (FileSystemEntity.isDirectorySync(from)) {
