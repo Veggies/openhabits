@@ -22,7 +22,7 @@ targets:
         # The public half of the key that signs each release's zip. The
         # private half is in the keychain of the Mac that runs
         # tool/release_mac.sh (made once with Sparkle's generate_keys).
-        SUPublicEDKey: REPLACE_WITH_SPARKLE_PUBLIC_KEY
+        SUPublicEDKey: jtRQc/M54flFU/2O97N97rDeIuCV5r9FSD8pwlTPr1o=
         # Checks daily without first asking whether it may.
         SUEnableAutomaticChecks: true
         SUScheduledCheckInterval: 86400
