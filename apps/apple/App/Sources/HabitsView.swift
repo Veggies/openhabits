@@ -580,6 +580,7 @@ struct StreakBadge: View {
                 .monospacedDigit()
                 .contentTransition(.numericText(value: Double(count)))
                 .foregroundStyle(.secondary)
+                .animation(.snappy(duration: 0.25), value: count)
         }
         .onChange(of: count) { old, new in if new > old { grew += 1 } }
         .font(.subheadline.weight(.semibold))
@@ -663,7 +664,15 @@ struct DayCircle: View {
             guard !upcoming, scheduled || done else { return }
             let completing = isToday && !done
             let missedBefore = completing && app.repo.missedLastTime(habit)
+            #if os(macOS)
+            // A Mac list row that changes height inside an animation (the
+            // note under the habit coming or going) pushes everything in
+            // the row down and slides it back, so the row seems to blink.
+            // The circle and the streak animate on their own instead.
+            app.repo.toggle(habit.id, day)
+            #else
             withAnimation(.snappy(duration: 0.25)) { app.repo.toggle(habit.id, day) }
+            #endif
             if completing {
                 pops += 1
                 app.celebrateHabit(app.repo.habit(habit.id) ?? habit, missedBefore: missedBefore)
@@ -696,6 +705,7 @@ struct DayCircle: View {
                 }
             }
             .frame(width: size, height: size)
+            .animation(.snappy(duration: 0.25), value: done)
             .overlay {
                 if due && !done && welcomed { InviteRing(color: habit.tint) }
             }
