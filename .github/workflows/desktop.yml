@@ -72,8 +72,10 @@ jobs:
           $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{5E4D5C54-815E-4B8B-9F3B-FF7E57B278FE}_is1"
 
           # /RELAUNCH=1 is how the app's own updater runs it: the app
-          # should open by itself once it's installed.
-          Start-Process $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/RELAUNCH=1' -Wait
+          # should open by itself once it's installed. -Wait would also wait
+          # for the app it opens, which never closes, so wait for setup alone.
+          $installer = Start-Process $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/RELAUNCH=1' -PassThru
+          if (-not $installer.WaitForExit(300000)) { throw "Setup didn't finish within five minutes" }
           foreach ($path in "$app\openhabits.exe", "$app\flutter_windows.dll", "$app\vcruntime140.dll", "$app\data\app.so", $shortcut, $key) {
             if (-not (Test-Path $path)) { throw "Missing after install: $path" }
           }
@@ -110,7 +112,7 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
       - run: flutter pub get
-      - run: flutter build linux --release --dart-define=OPENHABITS_VERSION=$VERSION
+      - run: flutter build linux --release --dart-define=OPENHABITS_VERSION="$VERSION"
         working-directory: apps/client
       - name: Package
         run: |
