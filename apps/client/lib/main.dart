@@ -38,7 +38,7 @@ Future<void> main(List<String> args) async {
   final repo = Repo(store);
   final sync = SyncEngine(store)..start();
   final reminders = Reminders.supported ? (Reminders(repo)..start()) : null;
-  final updater = Updater.forThisCopy(store)?..start();
+  final updater = Updater.forThisCopy(store, dir)?..start();
   runApp(
     App(
       repo: repo,

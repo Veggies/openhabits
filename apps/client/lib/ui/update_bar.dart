@@ -73,6 +73,11 @@ class _Bar extends StatelessWidget {
         updater.error ?? "The update didn't work. You can try again.",
         [
           notNow,
+          // In case it keeps failing, the download page always works.
+          TextButton(
+            onPressed: () => launchUrl(release.page),
+            child: const Text('Open GitHub'),
+          ),
           FilledButton(onPressed: _update, child: const Text('Try again')),
         ],
       ),

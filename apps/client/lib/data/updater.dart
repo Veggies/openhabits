@@ -52,7 +52,20 @@ class Version implements Comparable<Version> {
     // 1.0.0 comes after its test versions, like 1.0.0-beta.1.
     if (pre == null) return 1;
     if (other.pre == null) return -1;
-    return pre!.compareTo(other.pre!);
+    // Part by part, with numbers compared as numbers, so beta.10 comes
+    // after beta.2.
+    final mine = pre!.split('.'), theirs = other.pre!.split('.');
+    for (var i = 0; i < mine.length && i < theirs.length; i++) {
+      final a = int.tryParse(mine[i]), b = int.tryParse(theirs[i]);
+      final order = switch ((a, b)) {
+        (final a?, final b?) => a.compareTo(b),
+        (_?, null) => -1,
+        (null, _?) => 1,
+        _ => mine[i].compareTo(theirs[i]),
+      };
+      if (order != 0) return order;
+    }
+    return mine.length.compareTo(theirs.length);
   }
 
   bool operator >(Version other) => compareTo(other) > 0;
@@ -213,7 +226,9 @@ class Updater extends ChangeNotifier {
 
   /// The updater for this copy, or null if it can't update: a build without
   /// a version (see [builtVersion]), or a computer there's no download for.
-  static Updater? forThisCopy(LocalStore store) {
+  /// [data] is the app's own data folder; downloads wait in it rather than
+  /// in a shared temporary folder that someone else could tamper with.
+  static Updater? forThisCopy(LocalStore store, Directory data) {
     final current = Version.tryParse(builtVersion);
     final suffix = platformSuffix;
     if (current == null || suffix == null) return null;
@@ -222,7 +237,7 @@ class Updater extends ChangeNotifier {
       current: current,
       suffix: suffix,
       app: File(Platform.resolvedExecutable).parent,
-      downloads: Directory('${Directory.systemTemp.path}/openhabits-update'),
+      downloads: Directory('${data.path}/updates'),
     );
   }
 
@@ -242,17 +257,19 @@ class Updater extends ChangeNotifier {
   bool _asked = false;
   File? _downloaded;
   Future<bool>? _downloading;
-  Timer? _daily;
+  Release? _downloadingFor;
+  Timer? _first, _daily;
 
   /// Looks for a new version once a day, starting shortly after launch.
   void start() {
     _cleanUp();
     _daily = Timer.periodic(const Duration(days: 1), (_) => check());
-    Timer(const Duration(seconds: 10), check);
+    _first = Timer(const Duration(seconds: 10), check);
   }
 
   @override
   void dispose() {
+    _first?.cancel();
     _daily?.cancel();
     _http.close();
     super.dispose();
@@ -329,6 +346,7 @@ class Updater extends ChangeNotifier {
         _downloaded = null;
         stage = found == null ? UpdateStage.none : UpdateStage.available;
         notifyListeners();
+        _removeOtherDownloads(found);
       }
       if (found != null && automatic && method != InstallMethod.manual) {
         unawaited(download());
@@ -348,8 +366,20 @@ class Updater extends ChangeNotifier {
     if (release == null || method == InstallMethod.manual) {
       return Future.value(false);
     }
-    return _downloading ??= _download(release)
-        .whenComplete(() => _downloading = null);
+    // A download for an older version that's still going is left to finish
+    // on its own, and ignored.
+    if (_downloading != null && _downloadingFor == release) {
+      return _downloading!;
+    }
+    _downloadingFor = release;
+    final downloading = _download(release);
+    _downloading = downloading;
+    return downloading.whenComplete(() {
+      if (_downloading == downloading) {
+        _downloading = null;
+        _downloadingFor = null;
+      }
+    });
   }
 
   Future<bool> _download(Release release) async {
@@ -357,6 +387,8 @@ class Updater extends ChangeNotifier {
     progress = null;
     error = null;
     notifyListeners();
+    // Whether a newer version turned up while this one was downloading.
+    bool replaced() => this.release != release;
     try {
       await downloads.create(recursive: true);
       final file = File(
@@ -364,7 +396,8 @@ class Updater extends ChangeNotifier {
       );
       // One already downloaded (say, before the app was closed) will do.
       if (!await _matches(file, release.sha256)) {
-        await _fetch(release.download, file);
+        await _fetch(release.download, file, show: () => !replaced());
+        if (replaced()) return false;
         if (!await _matches(file, release.sha256)) {
           await file.delete();
           throw const _UpdateFailed(
@@ -373,12 +406,15 @@ class Updater extends ChangeNotifier {
           );
         }
       }
+      if (replaced()) return false;
       if (method == InstallMethod.linuxFolder) await _unpack(file);
+      if (replaced()) return false;
       _downloaded = file;
       stage = UpdateStage.ready;
       notifyListeners();
       return true;
     } catch (e) {
+      if (replaced()) return false;
       stage = UpdateStage.failed;
       error = e is _UpdateFailed
           ? e.message
@@ -389,10 +425,20 @@ class Updater extends ChangeNotifier {
     }
   }
 
-  Future<void> _fetch(Uri url, File file) async {
+  /// How long a download can go without receiving anything before it's
+  /// given up on, so a stalled connection can't leave it hanging forever.
+  @visibleForTesting
+  static Duration stallTimeout = const Duration(seconds: 60);
+
+  /// Saves [url] to [file], showing progress while [show] says to.
+  Future<void> _fetch(
+    Uri url,
+    File file, {
+    required bool Function() show,
+  }) async {
     final request = http.Request('GET', url)
       ..headers['User-Agent'] = 'OpenHabits/$current';
-    final response = await _http.send(request);
+    final response = await _http.send(request).timeout(stallTimeout);
     if (response.statusCode != 200) {
       throw HttpException('GitHub answered ${response.statusCode}');
     }
@@ -400,10 +446,10 @@ class Updater extends ChangeNotifier {
     final sink = file.openWrite();
     var received = 0;
     try {
-      await for (final chunk in response.stream) {
+      await for (final chunk in response.stream.timeout(stallTimeout)) {
         sink.add(chunk);
         received += chunk.length;
-        if (total != null && total > 0) {
+        if (total != null && total > 0 && show()) {
           final next = (received / total * 100).floor() / 100;
           if (next != progress) {
             progress = next;
@@ -510,10 +556,41 @@ class Updater extends ChangeNotifier {
     }
   }
 
-  /// Leftovers from an earlier update, if a swap was cut short.
+  /// Deletes downloads for any version but [keep], like the one this copy
+  /// was updated with.
+  void _removeOtherDownloads(Release? keep) {
+    try {
+      if (!downloads.existsSync()) return;
+      for (final entry in downloads.listSync()) {
+        final name = entry.path.split(Platform.pathSeparator).last;
+        if (name == keep?.fileName) continue;
+        try {
+          entry.deleteSync(recursive: true);
+        } on FileSystemException {
+          // Still being written, say. It goes next time.
+        }
+      }
+    } on FileSystemException {
+      // Nothing to tidy.
+    }
+  }
+
+  /// Leftovers from an earlier update, if a swap was cut short. A file that
+  /// was moved aside but never replaced is put back.
   void _cleanUp() {
     for (final name in _oldNames()) {
-      _remove('${app.path}/$name');
+      final old = '${app.path}/$name';
+      final target = '${app.path}/${name.substring(_oldPrefix.length)}';
+      try {
+        if (FileSystemEntity.typeSync(target) ==
+            FileSystemEntityType.notFound) {
+          _rename(old, target);
+        } else {
+          _remove(old);
+        }
+      } on FileSystemException {
+        // Tried again next time.
+      }
     }
   }
 
@@ -521,7 +598,7 @@ class Updater extends ChangeNotifier {
     try {
       for (final entry in app.listSync()) {
         final name = entry.path.split(Platform.pathSeparator).last;
-        if (name.startsWith('.openhabits-old-')) yield name;
+        if (name.startsWith(_oldPrefix)) yield name;
       }
     } on FileSystemException {
       // Can't look in the folder: nothing to tidy.
@@ -534,21 +611,52 @@ class Updater extends ChangeNotifier {
 /// alone, in case the download was unpacked in a folder with other things
 /// in it. On Linux a running app keeps the files it opened, so it can be
 /// swapped while it runs.
+///
+/// If any move fails, the ones already made are undone, so the copy that's
+/// there keeps working. The old files are only deleted once every new one
+/// is in. [rename] is how one thing is moved, which tests can make fail.
 @visibleForTesting
-void swapIn(Directory unpacked, Directory app) {
-  for (final entry in unpacked.listSync()) {
-    final name = entry.path.split(Platform.pathSeparator).last;
-    final target = '${app.path}/$name';
-    final old = '${app.path}/.openhabits-old-$name';
-    _remove(old);
-    if (FileSystemEntity.typeSync(target) != FileSystemEntityType.notFound) {
-      _rename(target, old);
+void swapIn(
+  Directory unpacked,
+  Directory app, {
+  void Function(String from, String to) rename = _rename,
+}) {
+  // What's been done, to undo: each name, and whether it replaced
+  // something that's now set aside.
+  final done = <(String name, bool hadOld)>[];
+  try {
+    for (final entry in unpacked.listSync()) {
+      final name = entry.path.split(Platform.pathSeparator).last;
+      final target = '${app.path}/$name';
+      final old = '${app.path}/$_oldPrefix$name';
+      _remove(old);
+      final hadOld =
+          FileSystemEntity.typeSync(target) != FileSystemEntityType.notFound;
+      if (hadOld) rename(target, old);
+      try {
+        rename(entry.path, target);
+      } catch (_) {
+        if (hadOld) rename(old, target);
+        rethrow;
+      }
+      done.add((name, hadOld));
     }
-    entry.renameSync(target);
-    _remove(old);
+  } catch (_) {
+    for (final (name, hadOld) in done.reversed) {
+      final target = '${app.path}/$name';
+      _rename(target, '${unpacked.path}/$name');
+      if (hadOld) _rename('${app.path}/$_oldPrefix$name', target);
+    }
+    rethrow;
+  }
+  for (final (name, hadOld) in done) {
+    if (hadOld) _remove('${app.path}/$_oldPrefix$name');
   }
   unpacked.deleteSync(recursive: true);
 }
+
+/// The start of the name a file is given while it's being replaced.
+const _oldPrefix = '.openhabits-old-';
 
 void _rename(String from, String to) {
   if (FileSystemEntity.isDirectorySync(from)) {

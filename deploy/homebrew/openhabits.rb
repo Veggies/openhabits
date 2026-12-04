@@ -17,8 +17,9 @@ cask "openhabits" do
     strategy :github_releases
   end
 
-  # The app updates itself (Sparkle), so `brew upgrade` leaves it to that.
-  auto_updates true
+  # The app updates itself with Sparkle now, but copies from before 0.5.0
+  # can't, so `brew upgrade` keeps updating it too. Once nobody's on those,
+  # `auto_updates true` can go here so Homebrew leaves it to the app.
   depends_on macos: :tahoe
 
   app "OpenHabits.app"

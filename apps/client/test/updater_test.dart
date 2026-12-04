@@ -63,6 +63,18 @@ void main() {
       );
       expect(Version.tryParse('1.0.0-beta.1')! > current, isTrue);
     });
+
+    test('puts test versions in order part by part', () {
+      Version v(String text) => Version.tryParse(text)!;
+      expect(v('1.0.0-beta.10') > v('1.0.0-beta.2'), isTrue);
+      expect(v('1.0.0-beta') > v('1.0.0-alpha.5'), isTrue);
+      expect(v('1.0.0-beta.1') > v('1.0.0-beta'), isTrue);
+      expect(v('1.0.0-rc') > v('1.0.0-2'), isTrue, reason: 'numbers first');
+      expect(
+        newest([release('v0.5.0-beta.10')], from: v('0.5.0-beta.2')),
+        '0.5.0-beta.10',
+      );
+    });
   });
 
   group('the newest release', () {
@@ -272,6 +284,63 @@ void main() {
       },
     );
 
+    test(
+      'a newer version found mid-download wins over the older one',
+      () async {
+        final u = updater();
+        await u.check();
+        holdDownload = Completer();
+        final older = u.download();
+        await pumpEventQueue();
+
+        releases = [
+          release('v0.6.0', assets: [installerFor('v0.6.0', download)]),
+        ];
+        await u.check();
+        holdDownload!.complete();
+        expect(await older, isFalse, reason: "0.5.0 isn't the one to install");
+        expect(u.stage, UpdateStage.available);
+
+        expect(await u.download(), isTrue);
+        expect(u.stage, UpdateStage.ready);
+        expect(
+          File('${temp.path}/downloads/OpenHabits-v0.6.0$suffix').existsSync(),
+          isTrue,
+        );
+      },
+    );
+
+    test('a download that stalls gives up, so you can try again', () async {
+      final before = Updater.stallTimeout;
+      Updater.stallTimeout = const Duration(milliseconds: 50);
+      addTearDown(() => Updater.stallTimeout = before);
+      final u = updater();
+      await u.check();
+      holdDownload = Completer();
+      expect(await u.download(), isFalse);
+      expect(u.stage, UpdateStage.failed);
+
+      holdDownload = null;
+      expect(await u.download(), isTrue);
+    });
+
+    test('a swap cut short is put right when the app next opens', () {
+      final u = updater();
+      final app = u.app;
+      File('${app.path}/.openhabits-old-openhabits').writeAsStringSync('old');
+      File('${app.path}/.openhabits-old-lib').writeAsStringSync('older');
+      File('${app.path}/lib').writeAsStringSync('new');
+      u
+        ..start()
+        ..dispose();
+      expect(File('${app.path}/openhabits').readAsStringSync(), 'old');
+      expect(File('${app.path}/lib').readAsStringSync(), 'new');
+      expect(
+        app.listSync().map((e) => e.path.split(Platform.pathSeparator).last),
+        unorderedEquals(['openhabits', 'lib']),
+      );
+    });
+
     test("a copy that can't replace itself sends you to GitHub", () async {
       final u = updater(method: InstallMethod.manual);
       u.automatic = true;
@@ -310,6 +379,47 @@ void main() {
     expect(
       app.listSync().map((e) => e.path.split(Platform.pathSeparator).last),
       unorderedEquals(['openhabits', 'lib', 'data', 'notes.txt']),
+    );
+  });
+
+  test('a Linux update that fails partway leaves the old copy working', () {
+    final temp = Directory.systemTemp.createTempSync('swap_test');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    void write(String path, String text) => File('${temp.path}/$path')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(text);
+
+    write('app/openhabits', 'old app');
+    write('app/lib/libapp.so', 'old lib');
+    write('app/.openhabits-update/openhabits', 'new app');
+    write('app/.openhabits-update/lib/libapp.so', 'new lib');
+
+    final app = Directory('${temp.path}/app');
+    final unpacked = Directory('${app.path}/.openhabits-update');
+    // Moving in whichever comes second fails, after the first is swapped.
+    var moves = 0;
+    expect(
+      () => swapIn(
+        unpacked,
+        app,
+        rename: (from, to) {
+          if (from.startsWith(unpacked.path) && ++moves == 2) {
+            throw const FileSystemException('disk full');
+          }
+          FileSystemEntity.isDirectorySync(from)
+              ? Directory(from).renameSync(to)
+              : File(from).renameSync(to);
+        },
+      ),
+      throwsA(isA<FileSystemException>()),
+    );
+
+    String read(String path) => File('${app.path}/$path').readAsStringSync();
+    expect(read('openhabits'), 'old app');
+    expect(read('lib/libapp.so'), 'old lib');
+    expect(
+      app.listSync().map((e) => e.path.split(Platform.pathSeparator).last),
+      unorderedEquals(['openhabits', 'lib', '.openhabits-update']),
     );
   });
 }
