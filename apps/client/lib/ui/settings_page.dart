@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +8,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/sync_engine.dart';
+import '../data/updater.dart';
 import 'common.dart';
 import 'sync_status.dart';
 import 'connect.dart';
@@ -201,6 +204,10 @@ class _SettingsPageState extends State<SettingsPage> {
                   ],
                 ),
               ),
+              if (scope.updater case final updater?) ...[
+                section('Updates'),
+                _UpdatesCard(updater: updater),
+              ],
             ],
           );
         },
@@ -578,6 +585,99 @@ class _TickSoundSwitch extends StatelessWidget {
         ),
         value: celebrations.soundOn,
         onChanged: (on) => celebrations.soundOn = on,
+      ),
+    );
+  }
+}
+
+/// Whether to look for new versions, and install them by themselves.
+class _UpdatesCard extends StatefulWidget {
+  final Updater updater;
+  const _UpdatesCard({required this.updater});
+
+  @override
+  State<_UpdatesCard> createState() => _UpdatesCardState();
+}
+
+class _UpdatesCardState extends State<_UpdatesCard> {
+  bool _checking = false;
+
+  Future<void> _checkNow() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _checking = true);
+    // When there's a new version, the bar at the bottom says so; a message
+    // as well would only cover it.
+    String? message;
+    try {
+      final release = await widget.updater.check(now: true);
+      if (release == null) message = "You're up to date.";
+    } catch (_) {
+      message = "Couldn't reach GitHub to check. Check your internet connection and try again.";
+    }
+    if (!mounted) return;
+    setState(() => _checking = false);
+    // "Check now" means you want to hear about it, even if you said
+    // "Not now" to this version before.
+    widget.updater.undismiss();
+    if (message != null) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final updater = widget.updater;
+    return ListenableBuilder(
+      listenable: updater,
+      builder: (context, _) => Card(
+        child: Column(
+          children: [
+            SwitchListTile(
+              secondary: const Icon(Symbols.update),
+              title: const Text('Check for updates'),
+              subtitle: const Text(
+                "Once a day, OpenHabits asks GitHub whether there's a newer "
+                'version. Nothing about you or your habits is sent.',
+              ),
+              value: updater.checks,
+              onChanged: (on) => updater.checks = on,
+            ),
+            SwitchListTile(
+              secondary: const Icon(Symbols.download),
+              title: const Text('Install updates automatically'),
+              subtitle: Text(switch (updater.method) {
+                InstallMethod.manual when Platform.isWindows =>
+                  "This copy can't update itself because it was unzipped "
+                      'rather than installed. Use the installer from GitHub '
+                      'and updates can install by themselves.',
+                InstallMethod.manual =>
+                  "This copy can't update itself because its folder can't "
+                      'be changed. Move it to a folder you own and updates '
+                      'can install by themselves.',
+                _ =>
+                  'New versions download in the background and install the '
+                      'next time you close OpenHabits.',
+              }),
+              value: updater.automatic,
+              onChanged:
+                  updater.checks && updater.method != InstallMethod.manual
+                  ? (on) => updater.automatic = on
+                  : null,
+            ),
+            ListTile(
+              leading: const Icon(Symbols.refresh),
+              title: const Text('Check now'),
+              subtitle: Text("You're on version ${updater.current}."),
+              trailing: _checking
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : null,
+              onTap: _checking ? null : _checkNow,
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -35,7 +35,10 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
       - run: flutter pub get
-      - run: flutter build windows --release
+      # The version lets the app look for newer ones (lib/data/updater.dart).
+      # Test builds are "dev", which don't.
+      - run: flutter build windows --release --dart-define=OPENHABITS_VERSION=$env:VERSION
+        shell: pwsh
         working-directory: apps/client
       # Flutter apps need Microsoft's C++ runtime, which a fresh copy of
       # Windows may not have. Putting it next to the app means nobody has to
@@ -68,7 +71,11 @@ jobs:
           $shortcut = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\OpenHabits.lnk"
           $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{5E4D5C54-815E-4B8B-9F3B-FF7E57B278FE}_is1"
 
-          Start-Process $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
+          # /RELAUNCH=1 is how the app's own updater runs it: the app
+          # should open by itself once it's installed. -Wait would also wait
+          # for the app it opens, which never closes, so wait for setup alone.
+          $installer = Start-Process $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/RELAUNCH=1' -PassThru
+          if (-not $installer.WaitForExit(300000)) { throw "Setup didn't finish within five minutes" }
           foreach ($path in "$app\openhabits.exe", "$app\flutter_windows.dll", "$app\vcruntime140.dll", "$app\data\app.so", $shortcut, $key) {
             if (-not (Test-Path $path)) { throw "Missing after install: $path" }
           }
@@ -76,9 +83,8 @@ jobs:
           # Uninstalls with the app open, which people do, to check it still
           # removes everything. The uninstaller hands off to a copy of itself
           # and returns at once, so wait for the files to go.
-          Start-Process "$app\openhabits.exe"
           Start-Sleep -Seconds 5
-          if (-not (Get-Process openhabits -ErrorAction SilentlyContinue)) { throw "The installed app didn't start" }
+          if (-not (Get-Process openhabits -ErrorAction SilentlyContinue)) { throw "The app didn't open after installing with /RELAUNCH=1" }
           Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
           $deadline = (Get-Date).AddSeconds(60)
           while ((Test-Path $app) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 1 }
@@ -106,7 +112,7 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
       - run: flutter pub get
-      - run: flutter build linux --release
+      - run: flutter build linux --release --dart-define=OPENHABITS_VERSION="$VERSION"
         working-directory: apps/client
       - name: Package
         run: |

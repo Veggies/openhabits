@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +12,7 @@ import 'data/local_store.dart';
 import 'data/reminders.dart';
 import 'data/repo.dart';
 import 'data/sync_engine.dart';
+import 'data/updater.dart';
 import 'ui/celebrations.dart';
 import 'ui/common.dart';
 import 'ui/onboarding.dart';
@@ -36,12 +38,14 @@ Future<void> main(List<String> args) async {
   final repo = Repo(store);
   final sync = SyncEngine(store)..start();
   final reminders = Reminders.supported ? (Reminders(repo)..start()) : null;
+  final updater = Updater.forThisCopy(store, dir)?..start();
   runApp(
     App(
       repo: repo,
       sync: sync,
       focus: FocusController(repo),
       reminders: reminders,
+      updater: updater,
     ),
   );
 }
@@ -51,12 +55,14 @@ class App extends StatefulWidget {
   final SyncEngine sync;
   final FocusController focus;
   final Reminders? reminders;
+  final Updater? updater;
   const App({
     super.key,
     required this.repo,
     required this.sync,
     required this.focus,
     this.reminders,
+    this.updater,
   });
 
   @override
@@ -74,6 +80,10 @@ class _AppState extends State<App> with WidgetsBindingObserver {
   /// Looks for a new day starting, so "Today" moves on by itself.
   late final Timer _dayWatch;
 
+  /// Installs a downloaded update as the app closes, when automatic
+  /// updates are on.
+  AppLifecycleListener? _exitWatch;
+
   @override
   void initState() {
     super.initState();
@@ -83,6 +93,14 @@ class _AppState extends State<App> with WidgetsBindingObserver {
       const Duration(seconds: 5),
       (_) => widget.repo.checkNewDay(),
     );
+    if (widget.updater case final updater?) {
+      _exitWatch = AppLifecycleListener(
+        onExitRequested: () async {
+          await updater.installOnExit();
+          return ui.AppExitResponse.exit;
+        },
+      );
+    }
   }
 
   // Coming back to the app, perhaps the next morning: show the new day
@@ -107,6 +125,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
   @override
   void dispose() {
     _dayWatch.cancel();
+    _exitWatch?.dispose();
     WidgetsBinding.instance.removeObserver(this);
     nav.dispose();
     celebrations.dispose();
@@ -128,6 +147,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
         nav: nav,
         celebrations: celebrations,
         reminders: widget.reminders,
+        updater: widget.updater,
         child: MaterialApp(
           title: 'OpenHabits',
           debugShowCheckedModeBanner: false,

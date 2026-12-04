@@ -11,6 +11,7 @@ import 'growth_chart.dart';
 import 'habits_page.dart';
 import 'settings_page.dart';
 import 'tasks_page.dart';
+import 'update_bar.dart';
 
 /// Top-level navigation, matching the Apple app: a bottom bar in a narrow
 /// window, with Settings behind a gear on Habits so the bar fits five tabs,
@@ -50,7 +51,19 @@ class _ShellState extends State<Shell> {
       listenable: nav,
       builder: (context, _) {
         final index = AppTab.values.indexOf(nav.tab);
-        final body = IndexedStack(index: index, children: _pages);
+        final pages = IndexedStack(index: index, children: _pages);
+        // A new version shows in a bar at the bottom, under whichever page.
+        // It's below the page rather than on top of it, so the end of a
+        // page is never stuck behind it.
+        final updater = scope.updater;
+        final body = updater == null
+            ? pages
+            : Column(
+                children: [
+                  Expanded(child: pages),
+                  UpdateBar(updater: updater),
+                ],
+              );
 
         if (isWide(context)) {
           return Scaffold(

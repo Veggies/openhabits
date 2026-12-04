@@ -1,0 +1,39 @@
+# The Mac app for direct download (GitHub releases and Homebrew): the same
+# app as project.yml, plus Sparkle so it can update itself. The App Store
+# updates every other copy, and doesn't allow an app to update itself, so
+# Sparkle stays out of project.yml (which Xcode Cloud builds for the App
+# Store). tool/release_mac.sh builds with this:
+#   cd apps/apple && xcodegen --spec project-direct.yml
+# XcodeGen merges it into project.yml: dictionaries merge and lists add on.
+include: [project.yml]
+packages:
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.10.1
+targets:
+  OpenHabits:
+    dependencies:
+      - package: Sparkle
+        # Mac only. (XcodeGen's platformFilter: macOS means Mac Catalyst,
+        # which this app doesn't use, so Sparkle was never linked.)
+        destinationFilters: [macOS]
+    info:
+      properties:
+        # deploy/macos/appcast.xml, which tool/release_mac.sh writes.
+        SUFeedURL: https://raw.githubusercontent.com/Veggies/openhabits/main/deploy/macos/appcast.xml
+        # The public half of the key that signs each release's zip. The
+        # private half is in the keychain of the Mac that runs
+        # tool/release_mac.sh (made once with Sparkle's generate_keys).
+        SUPublicEDKey: jtRQc/M54flFU/2O97N97rDeIuCV5r9FSD8pwlTPr1o=
+        # Checks daily without first asking whether it may.
+        SUEnableAutomaticChecks: true
+        SUScheduledCheckInterval: 86400
+        # The app is sandboxed, so Sparkle installs through its helper.
+        SUEnableInstallerLauncherService: true
+    settings:
+      base:
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": App/OpenHabits-macOS-direct.entitlements
+        # Sparkle.framework goes in Contents/Frameworks, the Mac's place for
+        # it. The default here is the iPhone's, which the app never needed
+        # until it had a framework of its own, and it can't start without it.
+        "LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]": $(inherited) @executable_path/../Frameworks

@@ -20,6 +20,9 @@ struct RootView: View {
                 OnboardingView(replay: false)
             }
         }
+        // The bar takes its own space at the bottom, so the end of a page
+        // scrolls up above it instead of sitting behind it.
+        .safeAreaInset(edge: .bottom, spacing: 0) { UpdateBar() }
         .overlay { ConfettiOverlay() }
         // Each new window (or iPad scene) picks up the chosen appearance.
         .onAppear { app.applyAppearance() }

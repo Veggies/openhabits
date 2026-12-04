@@ -122,6 +122,8 @@ struct SettingsView: View {
                     : "Play a soft tick when you tick off a habit or finish a task. It stays quiet when your phone is on silent.")
             }
 
+            UpdatesSection()
+
             Section {
                 Button("Show the Tour Again", systemImage: "sparkles") { app.replayingSetup = true }
             } footer: {
