@@ -65,6 +65,24 @@ final class AppUpdates: NSObject {
             startingUpdater: true, updaterDelegate: self, userDriverDelegate: self)
         checks = updater.automaticallyChecksForUpdates
         installsAutomatically = updater.automaticallyDownloadsUpdates
+        // Sparkle's update window has its own "Automatically download and
+        // install updates" checkbox, so Settings follows Sparkle's stored
+        // values. They're only copied when they differ, so a change made
+        // here doesn't come back around.
+        defaultsObserver = NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.followSparkle() }
+        }
+    }
+
+    @ObservationIgnored private var defaultsObserver: (any NSObjectProtocol)?
+
+    private func followSparkle() {
+        if checks != updater.automaticallyChecksForUpdates { checks = updater.automaticallyChecksForUpdates }
+        if installsAutomatically != updater.automaticallyDownloadsUpdates {
+            installsAutomatically = updater.automaticallyDownloadsUpdates
+        }
     }
 
     /// Installs a downloaded update and reopens the app. Otherwise opens
