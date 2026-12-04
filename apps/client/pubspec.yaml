@@ -45,6 +45,8 @@ dependencies:
   emoji_picker_flutter: ^4.5.4
   material_symbols_icons: ^4.2960.0
   ffi: ^2.2.0
+  # The browser's own APIs, for the web app (lib/platform/web.dart).
+  web: ^1.1.1
 
 dev_dependencies:
   server:

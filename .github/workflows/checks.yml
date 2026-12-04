@@ -102,7 +102,7 @@ jobs:
         working-directory: apps/server
 
   flutter:
-    name: Flutter app (Windows and Linux)
+    name: Flutter app (Windows, Linux and web)
     needs: changes
     if: needs.changes.outputs.flutter == 'true'
     runs-on: ubuntu-24.04
@@ -123,6 +123,10 @@ jobs:
       - run: flutter analyze
         working-directory: apps/client
       - run: flutter test
+        working-directory: apps/client
+      # The web app compiles separately (no dart:ffi or dart:io there), so
+      # a change can pass the tests above and still break it.
+      - run: flutter build web
         working-directory: apps/client
 
   server-image:

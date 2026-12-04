@@ -2,6 +2,7 @@ import 'dart:math';
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/sync_engine.dart';
@@ -177,11 +178,16 @@ class _Connect extends StatelessWidget {
         body: 'Sign in to sync with your other devices. You can also do this later in Settings.',
       ),
       ConnectForm(onSignedIn: (_) => onConnected()),
-      const SizedBox(height: 16),
-      TextButton(
-        onPressed: onSkip,
-        child: const Text('Skip — use on this device only'),
-      ),
+      // In a browser, habits kept only on "this device" would go when the
+      // browser's site data is cleared, and the web app always has its
+      // server behind it.
+      if (!kIsWeb) ...[
+        const SizedBox(height: 16),
+        TextButton(
+          onPressed: onSkip,
+          child: const Text('Skip — use on this device only'),
+        ),
+      ],
     ],
   );
 }

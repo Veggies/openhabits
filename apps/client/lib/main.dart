@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:dynamic_color/dynamic_color.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -13,6 +14,7 @@ import 'data/reminders.dart';
 import 'data/repo.dart';
 import 'data/sync_engine.dart';
 import 'data/updater.dart';
+import 'platform/platform.dart';
 import 'ui/celebrations.dart';
 import 'ui/common.dart';
 import 'ui/onboarding.dart';
@@ -22,13 +24,20 @@ Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   // `openhabits summary` and the like answer and quit before the window
   // shows: the window only appears once the first frame is drawn.
-  if (await runCommand(args) case final status?) {
-    await stdout.flush();
-    exit(status);
+  if (!kIsWeb) {
+    if (await runCommand(args) case final status?) {
+      await stdout.flush();
+      exit(status);
+    }
   }
-  final dir = await getApplicationSupportDirectory();
-  await dir.create(recursive: true);
-  final store = LocalStore.open('${dir.path}/data.sqlite');
+  // In a browser, only one tab can use the database at a time.
+  if (!await claimThisWindow()) return runApp(const OpenElsewhere());
+  // The data folder, on a computer. A browser keeps the database itself.
+  final dir = kIsWeb ? null : await getApplicationSupportDirectory();
+  await dir?.create(recursive: true);
+  final store = LocalStore(
+    await openAppDatabase(dir == null ? null : '${dir.path}/data.sqlite'),
+  );
   // Picks up changes an `openhabits` command made to the database, so they
   // show here and sync.
   Timer.periodic(
@@ -38,7 +47,8 @@ Future<void> main(List<String> args) async {
   final repo = Repo(store);
   final sync = SyncEngine(store)..start();
   final reminders = Reminders.supported ? (Reminders(repo)..start()) : null;
-  final updater = Updater.forThisCopy(store, dir)?..start();
+  final updater = dir == null ? null : Updater.forThisCopy(store, dir)
+    ?..start();
   runApp(
     App(
       repo: repo,
@@ -199,6 +209,36 @@ const double iconWeight = 300;
 
 /// Long enough that a hover label never appears.
 const hoverNever = Duration(days: 365);
+
+/// Shown in a second browser tab: two tabs changing the same habits at once
+/// would overwrite each other.
+class OpenElsewhere extends StatelessWidget {
+  const OpenElsewhere({super.key});
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'OpenHabits',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(brightness: Brightness.light),
+    darkTheme: ThemeData(brightness: Brightness.dark),
+    home: Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: const Text(
+              'OpenHabits is already open in another tab. Use that one, or '
+              'close it and reload this page, so your habits are only '
+              'changed in one place.',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
 
 /// Shows the setup wizard until it has been completed on this device.
 class _Root extends StatefulWidget {
