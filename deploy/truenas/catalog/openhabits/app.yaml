@@ -15,8 +15,8 @@ keywords:
 - habit-tracker
 - atomic-habits
 - productivity
-lib_version: 2.3.19
-lib_version_hash: baa2e32ccdd8637a7604991b3f662e33c5ad10de47209b9fa8c6d2c2c916b5cf
+lib_version: 2.3.22
+lib_version_hash: 9e1c926d174eeac7c158a956a7aa3e2d87b01c2e99c733dd500f388468e95213
 maintainers:
 - email: dev@truenas.com
   name: truenas

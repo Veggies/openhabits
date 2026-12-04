@@ -37,4 +37,7 @@
 
 {% do tpl.portals.add(values.network.web_port) %}
 
+{# Host networking is an option in the form (on by default), so TrueNAS lists it as a risk. #}
+{% do tpl.notes.declare_risk("host_network") %}
+
 {{ tpl.render() | tojson }}
