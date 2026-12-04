@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:http/http.dart' as http;
 import 'package:sqlite3/wasm.dart';
@@ -38,21 +39,66 @@ http.Client serverHttpClient(
 String? sameOriginServer() =>
     Uri.base.removeFragment().resolve('api').toString();
 
+/// Whether this tab may use the database: false if the app is already open
+/// in another tab, since two tabs writing the same database would overwrite
+/// each other's changes.
+Future<bool> claimThisWindow() async {
+  // Web Locks only exist on secure pages (https, or this computer). On a
+  // plain http:// address on the home network, ask the other tabs instead.
+  if (!web.window.navigator.has('locks')) return _claimByAsking();
+  try {
+    return await _claimWithLock();
+  } catch (_) {
+    return _claimByAsking();
+  }
+}
+
 /// Holds a lock for as long as this tab is open, so a second tab knows to
-/// step aside. Two tabs writing the same database would overwrite each
-/// other's changes.
-Future<bool> claimThisWindow() {
+/// step aside.
+Future<bool> _claimWithLock() {
   final claimed = Completer<bool>();
-  web.window.navigator.locks.request(
-    'openhabits',
-    web.LockOptions(ifAvailable: true),
-    ((web.Lock? lock) {
-      claimed.complete(lock != null);
-      // Never finishes, so the lock is held until the tab closes.
-      return lock == null ? null : Completer<JSAny?>().future.toJS;
-    }).toJS,
-  );
+  web.window.navigator.locks
+      .request(
+        'openhabits',
+        web.LockOptions(ifAvailable: true),
+        ((web.Lock? lock) {
+          claimed.complete(lock != null);
+          // Never finishes, so the lock is held until the tab closes.
+          return lock == null ? null : Completer<JSAny?>().future.toJS;
+        }).toJS,
+      )
+      .toDart
+      .then<void>(
+        (_) {},
+        onError: (Object e) {
+          if (!claimed.isCompleted) claimed.completeError(e);
+        },
+      );
   return claimed.future;
+}
+
+/// Without Web Locks: asks whether another tab already has the app open,
+/// and if none answers, answers for this one from then on.
+Future<bool> _claimByAsking() async {
+  final channel = web.BroadcastChannel('openhabits');
+  var answered = false;
+  channel.onmessage = ((web.MessageEvent e) {
+    if (e.data.dartify() == 'open here') answered = true;
+  }).toJS;
+  channel.postMessage('anyone open?'.toJS);
+  await Future<void>.delayed(const Duration(milliseconds: 300));
+  if (answered) {
+    channel.close();
+    return false;
+  }
+  channel.onmessage = ((web.MessageEvent e) {
+    if (e.data.dartify() == 'anyone open?') {
+      channel.postMessage('open here'.toJS);
+    }
+  }).toJS;
+  // The browser keeps the channel open while it has a handler, so this tab
+  // goes on answering until it closes.
+  return true;
 }
 
 /// The soft tick, the same file as the other apps

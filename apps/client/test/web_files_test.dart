@@ -16,7 +16,8 @@ void main() {
   test('web/sqlite3.wasm matches the sqlite3 package', () {
     final lock = File('../../pubspec.lock').readAsStringSync();
     final version = RegExp(
-      r'\n  sqlite3:\n(?:    .*\n)*?    version: "([^"]+)"',
+      // \r?: Git on Windows may check the file out with CRLF endings.
+      r'\n  sqlite3:\r?\n(?:    .*\r?\n)*?    version: "([^"]+)"',
     ).firstMatch(lock)![1]!;
     final actual = sha256
         .convert(File('web/sqlite3.wasm').readAsBytesSync())

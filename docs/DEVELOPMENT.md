@@ -42,7 +42,7 @@ The web app has no address to type in: it talks to the server behind it at `/api
 
 A few things work differently in a browser (`apps/client/lib/platform/web.dart`):
 
-- Habits are kept in the browser's storage for that site, using SQLite built for WebAssembly (`web/sqlite3.wasm`, which must match the `sqlite3` package; `test/web_files_test.dart` checks). Clearing the site's data signs you out, but your habits are safe on the server.
+- Habits are kept in the browser's storage for that site, using SQLite built for WebAssembly (`web/sqlite3.wasm`, which must match the `sqlite3` package; `test/web_files_test.dart` checks). Clearing the site's data signs you out. Everything that has synced is safe on the server, but changes made offline that haven't synced yet are lost, so let it finish syncing first.
 - It only opens in one tab at a time, since two tabs changing the same stored habits would overwrite each other. A second tab says so.
 - There are no reminders, updates or `openhabits` commands, and no "use on this device only": a web app always has its server.
 

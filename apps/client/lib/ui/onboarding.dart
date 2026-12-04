@@ -172,10 +172,13 @@ class _Connect extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const _Title(
+      _Title(
         icon: Icons.dns_outlined,
         title: 'Connect to your server',
-        body: 'Sign in to sync with your other devices. You can also do this later in Settings.',
+        body: kIsWeb
+            ? 'Sign in with your account on this server. Your habits are kept '
+                  'there, so they stay in step with your other devices.'
+            : 'Sign in to sync with your other devices. You can also do this later in Settings.',
       ),
       ConnectForm(onSignedIn: (_) => onConnected()),
       // In a browser, habits kept only on "this device" would go when the
