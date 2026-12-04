@@ -14,7 +14,9 @@ targets:
   OpenHabits:
     dependencies:
       - package: Sparkle
-        platformFilter: macOS
+        # Mac only. (XcodeGen's platformFilter: macOS means Mac Catalyst,
+        # which this app doesn't use, so Sparkle was never linked.)
+        destinationFilters: [macOS]
     info:
       properties:
         # deploy/macos/appcast.xml, which tool/release_mac.sh writes.
@@ -31,3 +33,7 @@ targets:
     settings:
       base:
         "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": App/OpenHabits-macOS-direct.entitlements
+        # Sparkle.framework goes in Contents/Frameworks, the Mac's place for
+        # it. The default here is the iPhone's, which the app never needed
+        # until it had a framework of its own, and it can't start without it.
+        "LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]": $(inherited) @executable_path/../Frameworks
