@@ -3,11 +3,11 @@
 name: Labeler
 
 on:
-  # pull_request_target runs this workflow as it is on main, with permission
-  # to add labels, even for pull requests from forks. That's safe here: it
-  # never checks out or runs the pull request's code; it only reads the list
-  # of changed files.
-  pull_request_target: # zizmor: ignore[dangerous-triggers] never checks out or runs pull request code
+  # Plain pull_request, not pull_request_target: GitHub blocks
+  # pull_request_target on public repositories unless a policy allows it, and
+  # leaving it off keeps any future workflow from running pull request code
+  # with write access.
+  pull_request:
     types: [opened, synchronize, reopened]
 
 permissions: {}
@@ -15,6 +15,9 @@ permissions: {}
 jobs:
   label:
     name: Label by area
+    # Runs from forks only get read access, so they can't add labels. Skip
+    # them rather than fail; label those pull requests by hand.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
