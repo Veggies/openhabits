@@ -72,6 +72,7 @@ Then open `http://<your-server>:8080` in a browser and create your account. The 
 | **Linux** | Download the Linux archive from [Releases](https://github.com/Veggies/openhabits/releases), unpack it, and open `openhabits`. It tells you when there's a new version and, if you unpacked it in a folder you own, can install it for you. |
 | **Mac** | Install with [Homebrew](https://brew.sh): `brew install --cask veggies/openhabits/openhabits`. Or download the Mac zip from [Releases](https://github.com/Veggies/openhabits/releases), unzip it, and move OpenHabits to Applications. Either way, it tells you when there's a new version and can install it for you. |
 | **iPhone and iPad** | Coming soon to the App Store. |
+| **A web browser** | Add the web app next to your server: with the Compose file, run `docker compose --profile web up -d`, then open `http://<your-server>:8081`. The [server guide](docs/SERVER.md) has more. |
 
 ### 3. Connect
 

@@ -1,0 +1,14 @@
+# Used instead of the repo's .dockerignore when building apps/client/Dockerfile,
+# which (unlike the server image) needs the Flutter app.
+.git
+.fvm
+**/.dart_tool
+**/build
+apps/apple
+apps/client/linux
+apps/client/windows
+apps/client/test
+services
+deploy
+design
+docs

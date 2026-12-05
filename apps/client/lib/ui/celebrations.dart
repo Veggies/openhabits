@@ -1,14 +1,12 @@
 import 'dart:async';
-import 'dart:ffi' hide Size;
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:core/core.dart';
-import 'package:ffi/ffi.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/local_store.dart';
 import '../data/repo.dart';
+import '../platform/platform.dart';
 
 // The small rewards for ticking things off, as in the Apple app
 // (Celebrations.swift): a squish and a burst of colour, a soft tick, a line
@@ -240,75 +238,10 @@ class Celebrations extends ChangeNotifier {
   }
 }
 
-/// The soft tick, made by tool/make_tick_sound.py (the same file as the
-/// Apple app). Played with what the system already has, so there's nothing
-/// extra to install: Windows' own PlaySound, and on Linux whichever of
-/// PipeWire, PulseAudio or ALSA's players is there. Elsewhere (and in tests)
-/// it stays quiet.
+/// The soft tick, the same sound as the Apple app's
+/// (lib/platform/platform.dart plays it on each platform).
 abstract final class TickSound {
-  static final String _path = [
-    File(Platform.resolvedExecutable).parent.path,
-    'data',
-    'flutter_assets',
-    'assets',
-    'sounds',
-    'tick.wav',
-  ].join(Platform.pathSeparator);
-
-  static String? _linuxPlayer;
-  static bool _unavailable = false;
-
-  static void play() {
-    if (_unavailable) return;
-    try {
-      if (Platform.isWindows) {
-        _playWindows();
-      } else if (Platform.isLinux) {
-        unawaited(_playLinux());
-      }
-    } catch (_) {
-      _unavailable = true;
-    }
-  }
-
-  static int Function(Pointer<Utf16>, int, int)? _playSound;
-
-  static void _playWindows() {
-    _playSound ??= DynamicLibrary.open('winmm.dll')
-        .lookupFunction<
-          Int32 Function(Pointer<Utf16>, IntPtr, Uint32),
-          int Function(Pointer<Utf16>, int, int)
-        >('PlaySoundW');
-    const sndAsync = 0x0001, sndNoDefault = 0x0002, sndFilename = 0x00020000;
-    final path = _path.toNativeUtf16();
-    try {
-      _playSound!(path, 0, sndAsync | sndNoDefault | sndFilename);
-    } finally {
-      // PlaySound has read the name by the time it returns.
-      calloc.free(path);
-    }
-  }
-
-  static Future<void> _playLinux() async {
-    for (final player in [?_linuxPlayer, 'pw-play', 'paplay', 'aplay']) {
-      try {
-        final args = player == 'aplay' ? ['-q', _path] : [_path];
-        final process = await Process.start(player, args);
-        unawaited(process.stdout.drain<void>());
-        unawaited(process.stderr.drain<void>());
-        // Remembered only once it has actually played, so a player that's
-        // installed but can't play (no sound server) gives way to the next.
-        if (await process.exitCode == 0) {
-          _linuxPlayer = player;
-          return;
-        }
-      } on ProcessException {
-        // Not installed: try the next one.
-      }
-      if (player == _linuxPlayer) _linuxPlayer = null;
-    }
-    _unavailable = true;
-  }
+  static void play() => playTickSound();
 }
 
 /// Whether to keep motion to a minimum (the system's "reduce animations").

@@ -7,9 +7,9 @@ import 'package:core/core.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/io_client.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../platform/platform.dart';
 import 'directory_record.dart';
 import 'local_store.dart';
 
@@ -109,23 +109,23 @@ class SyncEngine extends ChangeNotifier {
 
   SyncEngine(this.store, {http.Client? client, String? deviceName})
     : deviceName = deviceName ?? _defaultDeviceName() {
-    _http = client ?? IOClient(_pinningClient());
+    _http = client ?? serverHttpClient(_trusts);
     store.addListener(_onLocalChange);
     if (isConfigured) status = SyncStatus.idle;
   }
 
-  /// Accepts normal, valid certificates as usual, plus the server's own
-  /// certificate when its fingerprint matches the one this device pinned.
-  HttpClient _pinningClient() => HttpClient()
-    ..connectionTimeout = const Duration(seconds: 8)
-    ..badCertificateCallback = (cert, host, port) {
-      final fingerprint = fingerprintOf(cert.der);
-      _lastSeenFingerprint = fingerprint;
-      return fingerprint == store.meta('fingerprint') ||
-          (fingerprint == _trustOnce?.fingerprint && host == _trustOnce?.host);
-    };
+  /// Whether to accept the server's own certificate (not one a certificate
+  /// authority vouches for): only when its fingerprint matches the one this
+  /// device pinned, or the one the person just agreed to trust.
+  bool _trusts(String host, List<int> der) {
+    final fingerprint = fingerprintOf(der);
+    _lastSeenFingerprint = fingerprint;
+    return fingerprint == store.meta('fingerprint') ||
+        (fingerprint == _trustOnce?.fingerprint && host == _trustOnce?.host);
+  }
 
   static String _defaultDeviceName() => switch (defaultTargetPlatform) {
+    _ when kIsWeb => 'Web browser',
     TargetPlatform.windows => 'Windows PC',
     TargetPlatform.linux => 'Linux PC',
     _ => 'Device',
@@ -353,7 +353,7 @@ class SyncEngine extends ChangeNotifier {
     store.setMeta('serverUrl', urls.first);
     store.setMeta('token', token);
     store.setMeta('account', jsonEncode(account.toJson()));
-    if (urls.length > 1) store.setMeta('remoteUrl', urls[1]);
+    if (urls.length > 1 && !kIsWeb) store.setMeta('remoteUrl', urls[1]);
     // Pin the certificate the person confirmed or the QR code carried, even
     // when signing in over the home network, for use when away. Only if it
     // was confirmed for one of the addresses signed in to.
@@ -492,9 +492,19 @@ class SyncEngine extends ChangeNotifier {
     String path, {
     Map<String, Object?>? body,
   }) async {
-    final urls = <String>{?_activeUrl, ?serverUrl, ?remoteUrl}.toList();
+    // In a browser, only the server behind the web app: other addresses
+    // are other sites, which the browser won't let it reach.
+    final urls = kIsWeb
+        ? [?serverUrl]
+        : <String>{?_activeUrl, ?serverUrl, ?remoteUrl}.toList();
     _otherServerAt = null;
-    final (url, result) = await _sendFirst(urls, method, path, body: body);
+    final (url, result) = await _sendFirst(
+      urls,
+      method,
+      path,
+      body: body,
+      askDirectory: !kIsWeb,
+    );
     _activeUrl = url;
     return result;
   }
@@ -859,11 +869,13 @@ Future<String?> localTimeZoneName() async {
     final name = (await FlutterTimezone.getLocalTimezone()).identifier;
     // On Linux, "UTC" is also what the plugin says when it can't tell, so
     // the system files below get a say first.
-    if (name.isNotEmpty && !(name == 'UTC' && Platform.isLinux)) return name;
+    if (name.isNotEmpty && !(name == 'UTC' && !kIsWeb && Platform.isLinux)) {
+      return name;
+    }
   } on Object {
     // No plugin here (as in tests), or the system wouldn't say.
   }
-  if (!Platform.isLinux && !Platform.isMacOS) return null;
+  if (kIsWeb || (!Platform.isLinux && !Platform.isMacOS)) return null;
   try {
     final named = File('/etc/timezone');
     if (named.existsSync()) {

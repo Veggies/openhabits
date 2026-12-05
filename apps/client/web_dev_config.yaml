@@ -1,0 +1,10 @@
+# For `fvm flutter run -d chrome`: sends the web app's /api/… requests to
+# a server on this computer, the way the openhabits-web service does when
+# it's installed. Start a server on port 8080 first (`docker compose up -d`
+# in the repository, or `fvm dart run bin/server.dart` in apps/server), or
+# change the port below to your own.
+server:
+  proxy:
+    - prefix: "/api/"
+      target: "http://localhost:8080"
+      replace: "/"

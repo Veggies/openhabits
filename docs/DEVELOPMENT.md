@@ -28,6 +28,26 @@ fvm flutter build windows        # release builds: windows, linux
 
 The first launch walks through connecting to your server and building a first habit.
 
+### In a web browser
+
+The same Flutter app also builds for the web, which is the quickest way to try it from any computer, Macs included:
+
+```sh
+cd apps/client
+fvm flutter run -d chrome        # hot reload works as usual
+fvm flutter build web            # the files a web server hands out
+```
+
+The web app has no address to type in: it talks to the server behind it at `/api/`. With `flutter run`, `web_dev_config.yaml` sends `/api/` to a server on this computer at port 8080; change the port there if yours is elsewhere. Sign in with that server's account.
+
+A few things work differently in a browser (`apps/client/lib/platform/web.dart`):
+
+- Habits are kept in the browser's storage for that site, using SQLite built for WebAssembly (`web/sqlite3.wasm`, which must match the `sqlite3` package; `test/web_files_test.dart` checks). Clearing the site's data signs you out. Everything that has synced is safe on the server, but changes made offline that haven't synced yet are lost, so let it finish syncing first.
+- It only opens in one tab at a time, since two tabs changing the same stored habits would overwrite each other. A second tab says so.
+- There are no reminders, updates or `openhabits` commands, and no "use on this device only": a web app always has its server.
+
+People install it as its own image, `openhabits-web` (`apps/client/Dockerfile`): nginx serving `flutter build web --no-web-resources-cdn`, with `/api/` and `/calendar/` sent on to the server (`apps/client/web_server.conf.template`). `docker compose --profile web up -d --build` runs it from source on port 8081, next to the server. `tool/web_image_check.sh` builds both images, runs them side by side and checks that the page loads and that signing in and the calendar link work through the web app; CI runs it too.
+
 ### Updates
 
 Copies people download look for a new version once a day and show a bar at the bottom of the window. In Settings, under Updates, you can turn the check off, or have updates install by themselves.
@@ -67,7 +87,7 @@ apps/server     Server (Dart, SQLite): setup page, accounts, sync, remote
                 access
 apps/apple      iPhone, iPad and Mac app (SwiftUI); HabitsCore is the Swift
                 version of packages/core and the client's sync
-apps/client     Flutter app (Windows, Linux)
+apps/client     Flutter app (Windows, Linux, web browsers)
 deploy/truenas  TrueNAS app config and catalog plan
 ```
 

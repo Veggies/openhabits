@@ -29,6 +29,7 @@ OpenHabits is a self-hosted habit tracker built around the ideas in *Atomic Habi
 | Server and core | `fvm dart test` in `apps/server` and in `packages/core` |
 | Directory service | `cd services/directory && npm test` |
 | Everything syncing together | `tool/cross_app_check.sh` (needs Docker) |
+| Web app image | `tool/web_image_check.sh` (needs Docker) |
 
 Run `fvm dart format .` in every Dart folder you change; CI fails on unformatted code.
 

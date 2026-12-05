@@ -5,6 +5,11 @@
 #   docker compose up -d
 #
 # Then open http://<this-machine>:8080 in a browser to create your account.
+#
+# To use OpenHabits in a web browser as well, start the web app too, then
+# open http://<this-machine>:8081 and sign in:
+#
+#   docker compose --profile web up -d
 services:
   openhabits:
     # "latest" follows each release. Pin a version (e.g. :0.1.0) to update
@@ -29,6 +34,26 @@ services:
       # Your own domain, if you already run a reverse proxy in front of it:
       # PUBLIC_URL: https://habits.example.com
       # TRUST_PROXY: "true"
+    restart: unless-stopped
+
+  # The web app, only started with "--profile web". It forwards /api/ to the
+  # server, so the browser only needs this one address.
+  openhabits-web:
+    profiles: [web]
+    image: ghcr.io/veggies/openhabits-web:latest
+    container_name: openhabits-web
+    # Use the same version as the server.
+    # Next to the server, so it finds it at 127.0.0.1:8080. On Docker
+    # Desktop, remove this line and uncomment "ports" and "environment".
+    network_mode: host
+    # ports:
+    #   - "8081:8081" # the web app
+    # environment:
+    #   # Where the server is. With host networking it's 127.0.0.1:8080, or
+    #   # the PORT you gave the server.
+    #   OPENHABITS_SERVER: http://openhabits:8080
+    #   # The port the web app listens on.
+    #   OPENHABITS_WEB_PORT: "8081"
     restart: unless-stopped
 
 volumes:

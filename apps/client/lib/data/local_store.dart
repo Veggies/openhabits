@@ -4,7 +4,9 @@ import 'dart:math';
 import 'package:core/core.dart';
 import 'package:core/repo.dart' show FieldStore;
 import 'package:flutter/foundation.dart';
-import 'package:sqlite3/sqlite3.dart';
+import 'package:sqlite3/common.dart';
+
+import '../platform/platform.dart';
 
 /// The device's copy of all synced data.
 ///
@@ -12,7 +14,7 @@ import 'package:sqlite3/sqlite3.dart';
 /// and persisted to SQLite. Local edits are applied immediately and queued
 /// in an outbox until the sync engine delivers them to the server.
 class LocalStore extends ChangeNotifier implements FieldStore {
-  final Database _db;
+  final CommonDatabase _db;
   final _tables = <String, Map<String, Fields>>{};
   final _hlcs = <(String, String, String), Hlc>{};
   late Hlc _clock;
@@ -91,10 +93,11 @@ class LocalStore extends ChangeNotifier implements FieldStore {
   /// data changed, such as when a new day starts.
   void refreshViews() => notifyListeners();
 
+  /// A database file, on a computer. In a browser, use [openAppDatabase].
   factory LocalStore.open(String path, {bool separateDevice = false}) =>
-      LocalStore(sqlite3.open(path), separateDevice: separateDevice);
+      LocalStore(openDatabaseFile(path), separateDevice: separateDevice);
 
-  factory LocalStore.inMemory() => LocalStore(sqlite3.openInMemory());
+  factory LocalStore.inMemory() => LocalStore(openMemoryDatabase());
 
   String _newNodeId() {
     final id = _randomId(8);

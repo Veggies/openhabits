@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../data/sync_engine.dart';
+import '../platform/platform.dart';
 import 'common.dart';
 
 /// The text inside a pairing QR code. Besides the one-time code it carries
@@ -61,8 +62,12 @@ class ConnectForm extends StatefulWidget {
 }
 
 class _ConnectFormState extends State<ConnectForm> {
+  /// In a browser, the server behind the web app: there's no address to
+  /// type, so this looks it up straight away.
+  final _ownServer = sameOriginServer();
+
   late final _address = TextEditingController(
-    text: AppScope.read(context).sync.serverUrl ?? '',
+    text: _ownServer ?? AppScope.read(context).sync.serverUrl ?? '',
   );
   final _username = TextEditingController();
   final _password = TextEditingController();
@@ -71,6 +76,14 @@ class _ConnectFormState extends State<ConnectForm> {
   bool busy = false;
   bool useCode = false;
   String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_ownServer != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _lookUp());
+    }
+  }
 
   @override
   void dispose() {
@@ -171,34 +184,36 @@ class _ConnectFormState extends State<ConnectForm> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          TextField(
-            controller: _address,
-            enabled: !busy,
-            keyboardType: TextInputType.url,
-            autocorrect: false,
-            readOnly: info != null,
-            decoration: InputDecoration(
-              labelText: 'Server address',
-              hintText: 'habits.example.com or 192.168.1.10:8080',
-              border: const OutlineInputBorder(),
-              suffixIcon: info == null
-                  ? null
-                  : IconButton(
-                      tooltip: 'Change server',
-                      icon: const Icon(Icons.edit),
-                      onPressed: () => setState(() => server = null),
-                    ),
+          if (_ownServer == null) ...[
+            TextField(
+              controller: _address,
+              enabled: !busy,
+              keyboardType: TextInputType.url,
+              autocorrect: false,
+              readOnly: info != null,
+              decoration: InputDecoration(
+                labelText: 'Server address',
+                hintText: 'habits.example.com or 192.168.1.10:8080',
+                border: const OutlineInputBorder(),
+                suffixIcon: info == null
+                    ? null
+                    : IconButton(
+                        tooltip: 'Change server',
+                        icon: const Icon(Icons.edit),
+                        onPressed: () => setState(() => server = null),
+                      ),
+              ),
+              onSubmitted: (_) => _lookUp(),
             ),
-            onSubmitted: (_) => _lookUp(),
-          ),
-          const SizedBox(height: 12),
+            const SizedBox(height: 12),
+          ],
           if (info == null)
             FilledButton(
               onPressed: busy ? null : _lookUp,
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(44),
               ),
-              child: const Text('Continue'),
+              child: Text(_ownServer == null ? 'Continue' : 'Try again'),
             )
           else ...[
             Text('Sign in to ${info.name}', style: theme.textTheme.titleMedium),
@@ -257,7 +272,9 @@ class _ConnectFormState extends State<ConnectForm> {
                 child: const Text('Connect'),
               ),
             ],
-            if (info.oidcLabel != null) ...[
+            // Single sign-on listens on this computer for the answer, which a
+            // web page can't do.
+            if (info.oidcLabel != null && _ownServer == null) ...[
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 icon: const Icon(Icons.login),
