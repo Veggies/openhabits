@@ -5,10 +5,7 @@
 # To use OpenHabits in a web browser as well, start the web app too, then
 # open http://<this-computer>:8081:
 #
-#   TRUST_PROXY=true docker compose --profile web up -d
-#
-# (TRUST_PROXY lets the server see who's connecting through the web app, so
-# wrong passwords slow down only the person typing them.)
+#   docker compose --profile web up -d
 #
 # Host networking lets "Enable remote access" ask your router to open a
 # port (UPnP). It works on Linux (including TrueNAS); on macOS and Windows,
@@ -21,8 +18,6 @@ services:
     network_mode: host
     volumes:
       - data:/data
-    environment:
-      TRUST_PROXY: ${TRUST_PROXY:-}
     restart: unless-stopped
 
   web:

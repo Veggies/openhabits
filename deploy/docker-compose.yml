@@ -33,8 +33,6 @@ services:
       # HTTPS_PORT: "8443"
       # Your own domain, if you already run a reverse proxy in front of it:
       # PUBLIC_URL: https://habits.example.com
-      # With a reverse proxy, or the web app below, so wrong passwords slow
-      # down only the person typing them rather than everyone:
       # TRUST_PROXY: "true"
     restart: unless-stopped
 

@@ -29,7 +29,7 @@ docker build -q -f apps/client/Dockerfile -t openhabits-web:check . >/dev/null
 cleanup
 docker network create "$NET" >/dev/null
 docker run -d --name "$SERVER" --network "$NET" \
-  -e OWNER_USERNAME=tester -e OWNER_PASSWORD=testpass123 -e TRUST_PROXY=true \
+  -e OWNER_USERNAME=tester -e OWNER_PASSWORD=testpass123 \
   openhabits-server:check >/dev/null
 docker run -d --name "$WEB" --network "$NET" -p "127.0.0.1:$PORT:8081" \
   -e OPENHABITS_SERVER="http://$SERVER:8080" \
@@ -73,3 +73,9 @@ case "$link" in
 esac
 curl -fsS "$link" | grep -q BEGIN:VCALENDAR || fail "The calendar link didn't load"
 check "The calendar link points at the web app and loads"
+# The calendar link is its own password, so it mustn't be in the web app's
+# log, where a log collector could read it.
+if docker logs "$WEB" 2>&1 | grep -q '/calendar/'; then
+  fail "The calendar link shows up in the web app's log"
+fi
+check "The calendar link stays out of the log"
