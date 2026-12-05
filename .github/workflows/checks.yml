@@ -52,6 +52,7 @@ jobs:
               - 'pubspec.*'
             flutter:
               - 'apps/client/**'
+              - 'tool/web_image_check.sh'
               - 'apps/server/**'
               - 'packages/core/**'
               - 'fixtures/**'
@@ -141,6 +142,20 @@ jobs:
           persist-credentials: false
       # Just proves the image still builds; releases publish it (release.yml).
       - run: docker build -f apps/server/Dockerfile -t openhabits-server:check .
+
+  web-image:
+    name: Web app image
+    needs: changes
+    if: needs.changes.outputs.flutter == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Builds the web app image next to the server image, then checks that
+      # the page loads and that /api/ reaches the server through it.
+      - run: tool/web_image_check.sh
 
   swift:
     name: Apple app and core (Swift)
@@ -323,7 +338,7 @@ jobs:
 
   all-passed:
     name: All checks passed
-    needs: [changes, server, server-image, flutter, swift, directory, workflows, homebrew, truenas, agents]
+    needs: [changes, server, server-image, web-image, flutter, swift, directory, workflows, homebrew, truenas, agents]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

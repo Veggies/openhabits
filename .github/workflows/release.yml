@@ -1,8 +1,8 @@
-# Publishes a release of the server: when a version tag (e.g. v1.0.0) is
-# pushed, it tests the server, then builds the image for linux/amd64 and
-# linux/arm64 and publishes it to GitHub Container Registry as
-# ghcr.io/<owner>/openhabits-server. TrueNAS and the Docker Compose file
-# install from there. Day-to-day tests, including checking that the image
+# Publishes a release of the server and the web app: when a version tag
+# (e.g. v1.0.0) is pushed, it tests the server, then builds both images for
+# linux/amd64 and linux/arm64 and publishes them to GitHub Container Registry
+# as ghcr.io/<owner>/openhabits-server and ghcr.io/<owner>/openhabits-web.
+# TrueNAS and the Docker Compose file install from there. Day-to-day tests, including checking that the image
 # still builds, are in checks.yml.
 name: Release
 
@@ -35,8 +35,23 @@ jobs:
         working-directory: apps/server
 
   image:
+    name: Image (${{ matrix.name }})
     needs: test
     runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        include:
+          - name: openhabits-server
+            file: apps/server/Dockerfile
+            title: OpenHabits server
+            description: Self-hosted sync server for the OpenHabits habit tracker
+            license: AGPL-3.0-or-later
+          - name: openhabits-web
+            file: apps/client/Dockerfile
+            title: OpenHabits web app
+            description: The OpenHabits habit tracker in a web browser, served next to your OpenHabits server
+            # The apps are MIT; only the server is AGPL (apps/server/LICENSE).
+            license: MIT
     # Only this job publishes, so only it may write packages; the tests run
     # pull request code and don't need it.
     permissions:
@@ -57,7 +72,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
-          images: ghcr.io/${{ github.repository_owner }}/openhabits-server
+          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -65,18 +80,18 @@ jobs:
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
             type=sha
           labels: |
-            org.opencontainers.image.title=OpenHabits server
-            org.opencontainers.image.description=Self-hosted sync server for the OpenHabits habit tracker
-            org.opencontainers.image.licenses=AGPL-3.0-or-later
+            org.opencontainers.image.title=${{ matrix.title }}
+            org.opencontainers.image.description=${{ matrix.description }}
+            org.opencontainers.image.licenses=${{ matrix.license }}
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: apps/server/Dockerfile
+          file: ${{ matrix.file }}
           platforms: linux/amd64,linux/arm64
           # Only tagged releases are published; other runs just prove the
           # image still builds on both architectures.
           push: ${{ startsWith(github.ref, 'refs/tags/v') }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}

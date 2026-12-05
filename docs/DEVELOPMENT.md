@@ -46,6 +46,8 @@ A few things work differently in a browser (`apps/client/lib/platform/web.dart`)
 - It only opens in one tab at a time, since two tabs changing the same stored habits would overwrite each other. A second tab says so.
 - There are no reminders, updates or `openhabits` commands, and no "use on this device only": a web app always has its server.
 
+People install it as its own image, `openhabits-web` (`apps/client/Dockerfile`): nginx serving `flutter build web --no-web-resources-cdn`, with `/api/` and `/calendar/` sent on to the server (`apps/client/web_server.conf.template`). `docker compose --profile web up -d --build` runs it from source on port 8081, next to the server. `tool/web_image_check.sh` builds both images, runs them side by side and checks that the page loads and that signing in and the calendar link work through the web app; CI runs it too.
+
 ### Updates
 
 Copies people download look for a new version once a day and show a bar at the bottom of the window. In Settings, under Updates, you can turn the check off, or have updates install by themselves.

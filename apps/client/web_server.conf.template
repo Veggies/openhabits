@@ -1,0 +1,45 @@
+# How the openhabits-web image serves the web app (see Dockerfile). The
+# ${OPENHABITS_...} values come from the container's environment; nginx's
+# own $variables are left alone.
+
+server {
+    listen ${OPENHABITS_WEB_PORT};
+    listen [::]:${OPENHABITS_WEB_PORT};
+    root /usr/share/nginx/html;
+
+    # A sync sends at most 500 changes at once; the server refuses bodies
+    # over 2 MB, so the same limit applies here.
+    client_max_body_size 2m;
+
+    # The app itself. "no-cache" still lets the browser keep a copy, but it
+    # asks first, so an updated image shows up on the next reload.
+    location / {
+        try_files $uri $uri/ /index.html;
+        add_header Cache-Control "no-cache" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "no-referrer" always;
+    }
+
+    # The server, with /api taken off the front: /api/sync reaches the
+    # server's /sync. The trailing slashes do that.
+    location /api/ {
+        proxy_pass ${OPENHABITS_SERVER}/;
+        # The address the browser used, so links the server makes (like the
+        # calendar link) point back here.
+        proxy_set_header Host $http_host;
+        # Tells the server who's really connecting, so slowing down wrong
+        # passwords applies to that person rather than to everyone. The
+        # server believes it with TRUST_PROXY=true.
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+    }
+
+    # The calendar link the server hands out (see Host above) points at
+    # /calendar/ on this address, for calendar apps to fetch.
+    location /calendar/ {
+        proxy_pass ${OPENHABITS_SERVER};
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}
