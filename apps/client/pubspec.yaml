@@ -29,7 +29,7 @@ dependencies:
     path: ../../packages/core
   flutter:
     sdk: flutter
-  material_ui: ^1.11.1
+  material_ui: ^1.12.0
 
   sqlite3: ^3.9.2
   path_provider: ^2.1.6
