@@ -29,11 +29,11 @@ dependencies:
     path: ../../packages/core
   flutter:
     sdk: flutter
-  material_ui: ^1.11.1
+  material_ui: ^1.13.0
 
-  sqlite3: ^3.9.2
+  sqlite3: ^3.9.3
   path_provider: ^2.1.6
-  http: ^1.6.0
+  http: ^1.7.0
   qr_flutter: ^4.1.0
   crypto: ^3.0.8
   pointycastle: ^4.0.0
